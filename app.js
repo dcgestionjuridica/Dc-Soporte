@@ -1,7 +1,7 @@
 /* DC Soporte · centro de control de la plataforma DC Gestión Jurídica
    Solo la cuenta de plataforma puede ver datos: cada consulta la verifica el servidor. */
 'use strict';
-const VERSION = '1.6.7';
+const VERSION = '1.6.8';
 const SB = 'https://okvxxppudwbcldxpxyfw.supabase.co';
 const LLAVE = 'sb_publishable_oDR8SiWeo1owprP7to2azQ_S30AT_8Y';
 const CLAVE_SESION = 'dcsoporte-sesion';
@@ -710,7 +710,7 @@ function enlazarVentas(V) {
 }
 
 /* ---------- Soporte (etapa 4): asistencia remota con el permiso que da cada despacho ---------- */
-const APP_COMERCIAL = 'https://dcgestionjuridica.github.io/dc-gestion-juridica-app/';
+const APP_COMERCIAL = 'https://app.dcgestionjuridica.com/';
 const quedan = m => m == null ? '' : m >= 1440 ? `${Math.floor(m / 1440)} d ${Math.floor(m % 1440 / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim() : `${m} min`;
 const NOMBRE_ACCION = { ENTRAR: 'Entró a la app', SALIR: 'Salió de la app', CREAR: 'Creó', EDITAR: 'Editó', ELIMINAR: 'Eliminó', GUARDAR: 'Guardó', ENVIAR: 'Envió' };
 const nomAccion = a => NOMBRE_ACCION[a] || String(a || '').toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
