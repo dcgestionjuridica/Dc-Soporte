@@ -1,7 +1,7 @@
 /* DC Soporte · centro de control de la plataforma DC Gestión Jurídica
    Solo la cuenta de plataforma puede ver datos: cada consulta la verifica el servidor. */
 'use strict';
-const VERSION = '1.6.8';
+const VERSION = '1.7.0';
 const SB = 'https://okvxxppudwbcldxpxyfw.supabase.co';
 const LLAVE = 'sb_publishable_oDR8SiWeo1owprP7to2azQ_S30AT_8Y';
 const CLAVE_SESION = 'dcsoporte-sesion';
@@ -9,12 +9,12 @@ const INACTIVIDAD_MIN = 15;
 const ZONA = 'America/Bogota';
 
 const $app = document.getElementById('app');
-const E = { vista: 'inicio', filtro: 'todos', busca: '', det: null, detTab: 'resumen', tablero: null, despachos: null, detalle: null, perfil: null, ventas: null, periodo: 'mes', verTodosMov: false, soporte: null, modo: null, vivo: null, todasAcc: false, sopTab: 'buzon', buzTab: 'abiertos', buzon: null, caso: null, casoId: null };
+const E = { vista: 'inicio', filtro: 'todos', busca: '', det: null, detTab: 'resumen', tablero: null, despachos: null, detalle: null, perfil: null, ventas: null, periodo: 'mes', verTodosMov: false, soporte: null, modo: null, vivo: null, todasAcc: false, sopTab: 'buzon', buzTab: 'abiertos', buzon: null, caso: null, casoId: null, vtab: 'mov', aper: 'mes', aatras: 0, aint: false, analitica: null };
 
 /* ---------- utilidades ---------- */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function ic(nombre, peso = 'regular', tam = 20) {
-  const k = ICONOS[nombre + ':' + peso] || ICONOS[nombre + ':regular'] || '';
+  const k = ICONOS[nombre + ':' + peso] || ICONOS[nombre + ':regular'] || ICONOS[nombre + ':dt'] || ICONOS[nombre + ':bold'] || '';
   return `<svg class="ico" width="${tam}" height="${tam}" viewBox="0 0 256 256" aria-hidden="true">${k}</svg>`;
 }
 const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
@@ -75,7 +75,7 @@ async function salir(motivo) {
   const s = leerSesion();
   if (s) fetch(`${SB}/auth/v1/logout`, { method: 'POST', headers: { apikey: LLAVE, Authorization: 'Bearer ' + s.t } }).catch(() => { });
   pararVivo(); try { sessionStorage.removeItem(CLAVE_USO); } catch (e) { } document.querySelectorAll('.hoja').forEach(h => h.remove());
-  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
+  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, analitica: null, vtab: 'mov', vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
   pintarEntrada(motivo);
 }
 let reloj = null, vigilando = false;
@@ -225,7 +225,7 @@ function nav() {
 }
 /* 1.6.6 · Botón o gesto de regresar del celular y la tableta: vuelve a la pantalla anterior (o cierra la ventana
    abierta). En Inicio, sin nada abierto, avisa; un segundo toque seguido sí sale de la aplicación. */
-const CAMPOS_NAV = ['vista', 'det', 'detTab', 'ajSec', 'sopTab', 'buzTab', 'modo', 'casoId'];
+const CAMPOS_NAV = ['vista', 'det', 'detTab', 'ajSec', 'sopTab', 'buzTab', 'modo', 'casoId', 'vtab'];
 let pilaNav = [], restaurando = false, guardiaPuesta = false, saliendoNav = 0, relojSalida = null;
 const llaveNav = o => CAMPOS_NAV.map(k => o[k] == null ? '' : o[k]).join('|');
 function ponerGuardia() { if (guardiaPuesta) return; try { history.pushState({ dcs: 1 }, ''); guardiaPuesta = true; } catch (e) { } }
@@ -297,7 +297,7 @@ function ir(destino) {
   const [v, sub] = String(destino).split(':');
   if (v === 'soporte') { E.modo = null; E.soporte = null; E.casoId = null; E.buzon = null; if (sub === 'asistencia') E.sopTab = 'asistencia'; else if (sub) { E.sopTab = 'buzon'; E.buzTab = sub; } }
   if (v === 'ajustes') { E.ajustes = null; E.ajSec = sub || null; }
-  pararVivo(); E.vista = v; if (v !== 'despachos') E.det = null; scrollTo(0, 0); render();
+  pararVivo(); E.vista = v; if (v !== 'despachos') E.det = null; if (v === 'ventas') E.analitica = null; scrollTo(0, 0); render();
   if (v === 'inicio' && E.tablero) cargar('tablero', () => rpc('dcsoporte_tablero_transaccional')).then(ok => ok && E.vista === 'inicio' && render());
 }
 function render() {
@@ -679,12 +679,13 @@ function menuDescarga(V) {
   document.body.appendChild(h); requestAnimationFrame(() => h.classList.add('on'));
 }
 function vistaVentas() {
+  if (E.vtab === 'ana') return vistaAnalitica();
   const V = E.ventas && E.ventas.periodo === E.periodo ? E.ventas : null;
   const cab = `<header class="top2">${logoHtml()}<div><b>Ventas</b><small>Pagos procesados por Bold</small></div>
     <button class="vol" style="margin-left:auto" id="bajar" aria-label="Descargar informe en PDF o Excel">${ic('download-simple', 'regular', 22)}</button></header>`;
   const seg = `<div class="seg">${PERIODOS.map(([v, t]) => `<button data-per="${v}" class="${E.periodo === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   if (!V) {
-    pintar(cab + `<div class="cuerpo">${seg}<div class="cargando"></div></div>`); enlazarVentas(null);
+    pintar(cab + `<div class="cuerpo">${pestanasVentas()}${seg}<div class="cargando"></div></div>`); enlazarVentas(null);
     cargar('ventas', () => rpc('dcsoporte_ventas_transaccional', { periodo: E.periodo })).then(ok => ok && E.vista === 'ventas' && vistaVentas());
     return;
   }
@@ -699,14 +700,174 @@ function vistaVentas() {
   const movs = `<div class="tar"><h4>${ic('receipt', 'regular', 22)}Movimientos${V.movimientos.length > 5 ? `<a id="vertodos">${todos ? 'Ver menos' : `Ver todos (${V.movimientos.length})`}${ic('caret-right', 'bold', 12)}</a>` : ''}</h4>
     ${lista.length ? lista.map(filaMov).join('') : `<div class="vacio">${ic('receipt', 'dt', 24).replace('class="ico"', 'class="ico" style="color:#0f1e3d"')}No hubo movimientos en este periodo.</div>`}
     ${V.manuales_n ? `<div class="nota">Los ajustes manuales son días que usted dio a mano desde la app (sin cobro por Bold).</div>` : ''}</div>`;
-  pintar(cab + `<div class="cuerpo"><div class="ventas-cols"><div>${seg}${ingreso}${kpis}</div><div>${movs}</div></div></div>`);
+  pintar(cab + `<div class="cuerpo">${pestanasVentas()}<div class="ventas-cols"><div>${seg}${ingreso}${kpis}</div><div>${movs}</div></div></div>`);
   enlazarVentas(V);
 }
 function enlazarVentas(V) {
+  enlazarPestanas();
   $app.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { E.periodo = b.dataset.per; E.verTodosMov = false; vistaVentas(); });
   const bj = document.getElementById('bajar'); if (bj) bj.onclick = () => V ? menuDescarga(V) : toast('Espere a que carguen las ventas.');
   const vt = document.getElementById('vertodos'); if (vt) vt.onclick = () => { E.verTodosMov = !E.verTodosMov; vistaVentas(); };
   $app.querySelectorAll('.fl[data-desp]').forEach(b => b.onclick = () => { E.vista = 'despachos'; abrirDespacho(Number(b.dataset.desp)); });
+}
+
+/* ---------- 1.7.0 · Analítica: ventas y pruebas gratis por horas, días, meses y años ---------- */
+const APER = [['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año'], ['todo', 'Todo']];
+const MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DSEM = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const icA = (n, col, t = 22, p = 'dt') => ic(n, p, t).replace('class="ico"', `class="ico" style="color:${col}"`);
+const fLocal = s => { const [d, h] = String(s || '').split('T'); const [y, m, dd] = d.split('-').map(Number); return { y, m, d: dd, h: Number(h || 0) }; };   // fechas que ya vienen en hora de Colombia
+const hora12 = h => h === 0 ? '12 a. m.' : h < 12 ? `${h} a. m.` : h === 12 ? '12 m.' : `${h - 12} p. m.`;
+const pct = (a, b) => b > 0 ? Math.round(a * 100 / b) : 0;
+function pestanasVentas() {
+  const t = E.vtab || 'mov';
+  return `<div class="pest"><button data-vtab="mov" class="${t === 'mov' ? 'on' : ''}">${ic('receipt', 'regular', 18)}Movimientos</button><button data-vtab="ana" class="${t === 'ana' ? 'on' : ''}">${ic('chart-line-up', 'regular', 18)}Analítica</button></div>`;
+}
+function enlazarPestanas() { $app.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { if ((E.vtab || 'mov') === b.dataset.vtab) return; E.vtab = b.dataset.vtab; scrollTo(0, 0); vistaVentas(); }); }
+function tituloAn(A) {
+  const i = fLocal(A.desde), mes = n => new Date(2000, n - 1, 1).toLocaleDateString('es-CO', { month: 'long' });
+  const dia = (o, conDsem) => new Date(o.y, o.m - 1, o.d).toLocaleDateString('es-CO', conDsem ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short' });
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  if (A.periodo === 'hoy') return [A.atras === 0 ? 'Hoy, ' + dia(i, true) : A.atras === 1 ? 'Ayer, ' + dia(i, true) : cap(dia(i, true)), A.atras === 0 ? 'Por horas · comparado con ayer a esta hora' : 'Por horas · comparado con el día anterior'];
+  if (A.periodo === 'semana') { const f = new Date(i.y, i.m - 1, i.d + 6); return [`${dia(i)} al ${dia({ y: f.getFullYear(), m: f.getMonth() + 1, d: f.getDate() })}`, 'Por días · comparado con los 7 días anteriores']; }
+  if (A.periodo === 'mes') return [`${cap(mes(i.m))} de ${i.y}`, `Por días · comparado con ${mes(i.m === 1 ? 12 : i.m - 1)}${A.atras === 0 ? ' al mismo día' : ''}`];
+  if (A.periodo === 'anio') return [String(i.y), `Por meses · comparado con ${i.y - 1}${A.atras === 0 ? ' a la misma fecha' : ''}`];
+  return ['Desde el comienzo', 'Por años · todo lo que ha pasado'];
+}
+function cambio(a, b, dinero) {
+  if (b == null) return ['en total', 'neu', ''];
+  if (!a && !b) return ['igual', 'neu', ''];
+  if (!b) return [dinero ? 'nuevo' : `+${a}`, 'up', 'trend-up'];
+  if (dinero) { const p = Math.round((a - b) * 100 / b); return [`${p >= 0 ? '+' : ''}${p}%`, p >= 0 ? 'up' : 'down', p >= 0 ? 'trend-up' : 'trend-down']; }
+  const d = a - b; return [d === 0 ? 'igual' : `${d > 0 ? '+' : ''}${d}`, d > 0 ? 'up' : d < 0 ? 'down' : 'neu', d > 0 ? 'trend-up' : d < 0 ? 'trend-down' : ''];
+}
+function graficaAn(A) {
+  const S = A.serie || [], n = Math.max(1, S.length), W = 600, H = 200, base = H - 4, alto = H - 16, bw = W / n;
+  const maxI = Math.max(1, ...S.map(s => Number(s.ingresos) || 0)), maxP = Math.max(1, ...S.map(s => s.pruebas || 0));
+  const ahora = fLocal(A.ahora); let hoyI = -1;
+  S.forEach((s, k) => { const f = fLocal(s.f); const igual = A.periodo === 'hoy' ? f.h === ahora.h && f.d === ahora.d && f.m === ahora.m && f.y === ahora.y
+    : A.periodo === 'anio' ? f.m === ahora.m && f.y === ahora.y : A.periodo === 'todo' ? f.y === ahora.y : f.d === ahora.d && f.m === ahora.m && f.y === ahora.y; if (igual) hoyI = k; });
+  let g = `<svg class="an-graf" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="gaO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d27a"/><stop offset="1" stop-color="#c58a12"/></linearGradient></defs>`;
+  for (let k = 1; k <= 3; k++) { const y = base - alto * k / 3; g += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#e6eaf2" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
+  if (hoyI >= 0) g += `<rect x="${hoyI * bw}" y="0" width="${bw}" height="${base}" fill="rgba(231,185,74,.14)"/>`;
+  S.forEach((s, k) => {
+    const vi = Number(s.ingresos) || 0, vp = s.pruebas || 0;
+    if (vi) { const h = Math.max(3, alto * vi / maxI); g += `<rect x="${k * bw + bw * .1}" y="${base - h}" width="${bw * .42}" height="${h}" rx="${Math.min(4, bw * .12)}" fill="url(#gaO)"/>`; }
+    if (vp) { const h = Math.max(3, alto * vp / maxP * .7); g += `<rect x="${k * bw + bw * .54}" y="${base - h}" width="${bw * .36}" height="${h}" rx="${Math.min(4, bw * .12)}" fill="#2c56b8"/>`; }
+  });
+  g += `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#d5dce8" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  // etiquetas del eje: unas pocas, repartidas
+  const et = (k) => { const f = fLocal(S[k].f); return A.periodo === 'hoy' ? hora12(f.h) : A.periodo === 'semana' ? DSEM[(new Date(f.y, f.m - 1, f.d).getDay() + 6) % 7] : A.periodo === 'mes' ? (k === 0 ? `1 ${MESES_C[f.m - 1]}` : String(f.d)) : A.periodo === 'anio' ? MESES_C[f.m - 1] : String(f.y); };
+  const idx = A.periodo === 'semana' || S.length <= 7 ? S.map((_, k) => k) : A.periodo === 'hoy' ? [0, 6, 12, 18, 23] : A.periodo === 'anio' ? [0, 2, 4, 6, 8, 11] : [0, 7, 14, 21, S.length - 1];
+  const ejes = `<div class="an-ejes">${idx.filter(k => k < S.length).map(k => `<span>${esc(et(k))}</span>`).join('')}</div>`;
+  const vacio = !S.some(s => Number(s.ingresos) || s.pruebas);
+  return `<div class="an-llena an-gwrap">${g}${vacio ? `<div class="an-sobre">${icA('chart-line-up', '#9aa6bd', 26)}Todavía no hay ventas ni pruebas en este periodo</div>` : ''}</div>${ejes}`;
+}
+function textoMejor(A) {
+  if (!A.mejor) return 'Aún no hay un mejor momento: no hubo ventas';
+  const f = fLocal(A.mejor.f), d = new Date(f.y, f.m - 1, f.d);
+  const t = A.periodo === 'hoy' ? `de ${hora12(f.h)} a ${hora12((f.h + 1) % 24)}` : A.periodo === 'anio' ? new Date(f.y, f.m - 1, 1).toLocaleDateString('es-CO', { month: 'long' }) : A.periodo === 'todo' ? String(f.y) : d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric' });
+  return `Mejor ${A.periodo === 'hoy' ? 'hora' : A.periodo === 'anio' ? 'mes' : A.periodo === 'todo' ? 'año' : 'día'}: <b>${esc(t)}</b> · ${pesos(A.mejor.monto)}`;
+}
+function filaPrueba(p) {
+  const total = p.dias_total || 15, dia = Math.min(p.dia || 1, total), quedan = total - dia;
+  const [t, cl] = !p.entro ? ['Sin entrar', 'e-gris'] : quedan <= 3 ? ['Vence pronto', 'e-ven'] : dia <= 2 ? ['Nueva', 'e-pago'] : ['Activa', 'e-prueba'];
+  const ini = String(p.nombre || '?').split(/\s+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+  const sub = [p.ciudad, p.personas ? `${p.personas} pers.` : null, `día ${dia} de ${total}`].filter(Boolean).join(' · ');
+  const acc = p.celular ? `<a class="an-wa" href="https://wa.me/57${esc(String(p.celular).replace(/^57(?=\d{10}$)/, ''))}" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">${ic('whatsapp-logo', 'regular', 20)}</a>`
+    : `<button class="an-wa ir" data-desp="${Number(p.id)}" aria-label="Abrir el despacho">${ic('caret-right', 'bold', 16)}</button>`;
+  return `<div class="an-pr"><div class="av">${esc(ini)}</div><p><span class="t1">${esc(p.nombre)}</span><small>${esc(sub)}</small><span class="dia"><i style="width:${Math.round(dia * 100 / total)}%"></i></span><span class="et et2 ${cl}">${t}</span></p><span class="et et1 ${cl}">${t}</span>${acc}</div>`;
+}
+function vistaAnalitica() {
+  const per = E.aper || 'mes', atras = E.aatras || 0, intern = !!E.aint;
+  const A = E.analitica && E.analitica.periodo === per && E.analitica.atras === atras && E.analitica.internos === intern ? E.analitica : null;
+  const cab = `<header class="top2">${logoHtml()}<div><b>Ventas</b><small>Analítica de ventas y pruebas gratis</small></div>
+    <button class="vol" style="margin-left:auto" id="an-como" aria-label="¿Cómo funciona?">${ic('question', 'dt', 22)}</button></header>`;
+  const seg = `<div class="seg">${APER.map(([v, t]) => `<button data-aper="${v}" class="${per === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  if (!A) {
+    pintar(cab + `<div class="cuerpo">${pestanasVentas()}${seg}<div class="cargando"></div></div>`); enlazarAnalitica(null);
+    cargar('analitica', () => rpc('dcsoporte_analitica_transaccional', { periodo: per, atras, internos: intern })).then(ok => ok && E.vista === 'ventas' && E.vtab === 'ana' && vistaAnalitica());
+    return;
+  }
+  const [tit, sub] = tituloAn(A);
+  const navp = A.periodo === 'todo' ? `<div class="nav-per solo"><div>${esc(tit)}<small>${esc(sub)}</small></div></div>`
+    : `<div class="nav-per"><button id="an-atras" aria-label="Periodo anterior">${ic('caret-left', 'bold', 16)}</button><div>${esc(tit)}<small>${esc(sub)}</small></div><button id="an-adelante" aria-label="Periodo siguiente" ${atras === 0 ? 'disabled' : ''}>${ic('caret-right', 'bold', 16)}</button></div>`;
+  const k = (icono, peso, n, l, [e, cl, fl]) => `<div class="k"><div class="l1">${ic(icono, peso, 24)}<b>${esc(n)}</b></div><span>${esc(l)}</span><em class="${cl}">${fl ? ic(fl, 'bold', 11) : ''}${esc(e)}</em></div>`;
+  const Em = A.embudo || {};
+  const kpis = `<div class="kpis an-kpis">
+    ${k('currency-circle-dollar', 'regular', A.ingresos >= 1e6 ? '$' + corto(A.ingresos) : pesos(A.ingresos), 'Ingresos', cambio(A.ingresos, A.ingresos_ant, true))}
+    ${k('shopping-cart', 'regular', A.ventas_n, A.ventas_n === 1 ? 'Venta o renovación' : 'Ventas y renovaciones', cambio(A.ventas_n, A.ventas_n_ant))}
+    ${k('flask', 'dt', A.pruebas_n, A.pruebas_n === 1 ? 'Prueba nueva' : 'Pruebas nuevas', cambio(A.pruebas_n, A.pruebas_n_ant))}
+    ${k('funnel-simple', 'regular', Em.creadas ? pct(Em.compraron, Em.creadas) + '%' : '—', 'Pruebas que compran', [Em.creadas ? `${Em.compraron} de ${Em.creadas}` : 'sin pruebas aún', 'neu', ''])}</div>`;
+  const tar = (icono, col, t, cuerpo, pie, extra, peso) => `<div class="tar an-c"><h4>${icA(icono, col, 22, peso || 'dt')}<span class="tt">${t}</span>${extra || ''}</h4>${cuerpo}<div class="an-pie">${pie}</div></div>`;
+  const c1 = tar('chart-line-up', '#c58a12', A.periodo === 'hoy' ? 'Movimiento por hora' : A.periodo === 'anio' ? 'Movimiento por mes' : A.periodo === 'todo' ? 'Movimiento por año' : 'Movimiento por día',
+    `<div class="an-ley"><span><i style="background:#d9a53a"></i>Ingresos</span><span><i style="background:#2c56b8"></i>Pruebas</span>${A.atras === 0 ? '<span><i style="background:rgba(231,185,74,.35)"></i>Ahora</span>' : ''}</div>${graficaAn(A)}`, textoMejor(A));
+  const fe = (t, n, w, bg) => `<div class="f"><span class="n">${t}</span><div class="b">${n ? `<i style="width:${Math.max(9, w)}%;background:${bg}">${n}</i>` : ''}</div><em>${Em.creadas ? pct(n, Em.creadas) + '%' : '—'}</em></div>`;
+  const c2 = tar('funnel-simple', '#1d4ed8', 'De la prueba a la compra',
+    `<div class="an-emb an-llena">${fe('Pruebas creadas', Em.creadas || 0, Em.creadas ? 100 : 0, '#0f1e3d')}${fe('Entraron a la app', Em.entraron || 0, pct(Em.entraron, Em.creadas), '#1d4ed8')}${fe('La usaron 3+ días', Em.usaron3 || 0, pct(Em.usaron3, Em.creadas), '#3b82f6')}${fe('Compraron', Em.compraron || 0, pct(Em.compraron, Em.creadas), 'linear-gradient(90deg,#d9a53a,#c58a12)')}</div>`,
+    Em.dia_compra != null ? `En promedio compran al <b>día ${Em.dia_compra}</b> de la prueba` : Em.creadas ? 'Ninguna de estas pruebas ha comprado todavía' : 'Pruebas que empezaron en este periodo', '', 'regular');
+  const EC = A.en_curso || [];
+  const c3 = tar('hourglass-medium', '#1d4ed8', 'Pruebas en curso',
+    `<div class="an-llena an-lista">${EC.length ? EC.slice(0, 3).map(filaPrueba).join('') : `<div class="an-sobre">${icA('hourglass-medium', '#9aa6bd', 26)}No hay pruebas en curso</div>`}</div>`,
+    EC.length ? `<b>${A.vencen_semana}</b> ${A.vencen_semana === 1 ? 'vence' : 'vencen'} esta semana · <b>${A.sin_entrar}</b> sin entrar` : 'Aquí verá cada despacho que esté probando la app',
+    EC.length > 3 ? `<a id="an-todas">Ver las ${EC.length}${ic('caret-right', 'bold', 12)}</a>` : '');
+  const H = A.horas || [], mh = Math.max(1, ...H), D = A.dsem || [], md = Math.max(1, ...D), hayEv = H.some(Boolean);
+  let mejorH = '';
+  if (hayEv) {   // franja de 2 horas con más movimiento y los 2 mejores días
+    let bi = 0; for (let h = 0; h < 24; h++) if (H[h] + H[(h + 1) % 24] > H[bi] + H[(bi + 1) % 24]) bi = h;
+    const dias = D.map((v, i) => [v, i]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][x[1]]);
+    mejorH = `Más movimiento: <b>${hora12(bi)} a ${hora12((bi + 2) % 24)}</b>${dias.length ? ` · <b>${dias.join(' y ')}</b>` : ''}`;
+  }
+  const c4 = tar('clock', '#c58a12', '¿A qué hora llegan?',
+    `<div class="an-llena an-col">${hayEv ? '' : `<div class="an-sobre">${icA('clock', '#9aa6bd', 26)}Sin ventas ni pruebas para medir</div>`}<div class="an-horas">${H.map(v => `<i class="${v && v >= mh * .66 ? 'a' : ''}" style="height:${Math.max(4, v / mh * 100)}%"></i>`).join('')}</div>
+    <div class="an-ejes"><span>12 a. m.</span><span>6 a. m.</span><span>12 m.</span><span>6 p. m.</span><span>11 p. m.</span></div>
+    <div class="an-dsem">${DSEM.map((t, i) => `<div><b style="background:rgba(197,138,18,${D[i] ? .2 + .8 * D[i] / md : .08})"></b>${t}</div>`).join('')}</div></div>`,
+    hayEv ? mejorH : 'Cuenta ventas y pruebas según la hora en que llegan');
+  const P = A.planes || [], totP = P.reduce((s, p) => s + p.n, 0), colP = { Independiente: '#0f1e3d', Despacho: '#2c56b8', Firma: '#d9a53a' };
+  const lista = (L, max) => L.length ? L.slice(0, max).map(x => `${esc(x.t)} ${x.n}`).join(' · ') : '—';
+  const c5 = tar('tag', '#c58a12', 'Qué compran',
+    `<div class="an-llena an-col">${totP ? `<div class="an-mix">${P.map(p => `<i style="width:${p.n * 100 / totP}%;background:${colP[p.plan] || '#7c8aa5'}"></i>`).join('')}</div>
+    <div class="an-mixl">${P.slice(0, 3).map(p => `<div><i style="background:${colP[p.plan] || '#7c8aa5'}"></i>${esc(p.plan)}<b>${p.n} · ${pesos(p.monto)}</b></div>`).join('')}</div>` : `<div class="an-sobre chico">${icA('tag', '#9aa6bd', 24)}Aún no hay ventas en este periodo</div>`}
+    <div class="an-fila"><span>Medio de pago</span><b>${lista(A.medios || [], 3)}</b></div>
+    <div class="an-fila"><span>Modalidad</span><b>${lista(A.modalidades || [], 2)}</b></div>
+    <div class="an-fila"><span>Ciudades</span><b>${lista(A.ciudades || [], 3)}</b></div></div>`,
+    P.length ? `Más vendido: <b>${esc(P.slice().sort((a, b) => b.n - a.n)[0].plan)}</b>` : 'Planes, medios de pago y ciudades');
+  const ca = (a, b, din) => { const [e, cl] = cambio(a, b, din); return `<em class="${cl}">${esc(e)}</em>`; };
+  const c6 = tar('calculator', '#c58a12', 'Otras cifras',
+    `<div class="an-otras an-llena">
+    <div><b>${pesos(A.promedio)}</b><span>Promedio por compra</span>${A.promedio ? ca(A.promedio, A.promedio_ant, true) : '<em class="neu">sin ventas</em>'}</div>
+    <div><b>${pesos(A.ingreso_fijo)}</b><span>Ingreso fijo al mes</span><em class="neu">planes vigentes</em></div>
+    <div><b>${A.pagando_n}</b><span>Despachos pagando</span><em class="${A.pagando_nuevos ? 'up' : 'neu'}">${A.pagando_nuevos ? `+${A.pagando_nuevos} nuevos` : 'hoy'}</em></div>
+    <div><b>${A.sin_pagar}</b><span>Compras sin pagar</span><em class="neu">empezadas</em></div>
+    <div><b>${A.vencidas}</b><span>Pruebas vencidas</span><em class="${A.vencidas ? 'down' : 'up'}">${A.vencidas ? 'sin comprar' : 'ninguna'}</em></div>
+    <div><b>${A.anulaciones_n}</b><span>Anulaciones</span><em class="${A.anulaciones_n ? 'down' : 'up'}">${A.anulaciones_n ? '−' + pesos(A.anulaciones_monto) : 'ninguna'}</em></div></div>`,
+    A.periodo === 'todo' ? 'Cifras de todo el tiempo' : 'Comparado con el periodo anterior');
+  const inter = `<button class="an-inter ${intern ? 'on' : ''}" id="an-int" role="switch" aria-checked="${intern}"><span class="sw"></span>Incluir mis compras y pruebas internas (las que usted hizo para ensayar)</button>`;
+  pintar(cab + `<div class="cuerpo">${pestanasVentas()}${seg}${navp}${kpis}<div class="an-cols">${c1}${c2}${c3}${c4}${c5}${c6}</div>${inter}</div>`);
+  enlazarAnalitica(A);
+}
+function enlazarAnalitica(A) {
+  enlazarPestanas();
+  $app.querySelectorAll('[data-aper]').forEach(b => b.onclick = () => { E.aper = b.dataset.aper; E.aatras = 0; vistaAnalitica(); });
+  const at = document.getElementById('an-atras'); if (at) at.onclick = () => { E.aatras = (E.aatras || 0) + 1; vistaAnalitica(); };
+  const ad = document.getElementById('an-adelante'); if (ad) ad.onclick = () => { if (E.aatras > 0) { E.aatras--; vistaAnalitica(); } };
+  const it = document.getElementById('an-int'); if (it) it.onclick = () => { E.aint = !E.aint; vistaAnalitica(); };
+  const co = document.getElementById('an-como'); if (co) co.onclick = comoAnalitica;
+  const td = document.getElementById('an-todas'); if (td && A) td.onclick = () => hojaSoporte(`<h4>Pruebas en curso</h4><small>${A.en_curso.length} despachos probando la app · primero los que vencen antes</small><div class="an-hoja-lista">${A.en_curso.map(filaPrueba).join('')}</div><button class="cancelar" data-cerrar>Cerrar</button>`,
+    (h, cerrar) => h.querySelectorAll('[data-desp]').forEach(b => b.onclick = () => { cerrar(); E.vista = 'despachos'; abrirDespacho(Number(b.dataset.desp)); }));
+  $app.querySelectorAll('.an-pr [data-desp]').forEach(b => b.onclick = () => { E.vista = 'despachos'; abrirDespacho(Number(b.dataset.desp)); });
+}
+function comoAnalitica() {
+  const p = (i, t, d) => `<div class="an-como-f">${icA(i, '#c58a12', 26)}<div><b>${t}</b><span>${d}</span></div></div>`;
+  hojaSoporte(`<h4>¿Cómo funciona la Analítica?</h4><small>Le muestra cómo van las ventas y las pruebas gratis de la app comercial, con la hora de Colombia.</small>
+    <div class="an-como">
+    ${p('calendar-check', 'Escoja el periodo', 'Hoy se ve por horas; Semana y Mes, por días; Año, por meses; y Todo, por años. Con las flechas pasa al periodo anterior.')}
+    ${p('trend-up', 'Siempre comparado', 'Cada cifra se compara con el periodo anterior hasta el mismo momento. Verde es que va mejor; rojo, que va peor.')}
+    ${p('flask', 'Pruebas gratis', 'Cuenta los despachos creados en prueba, desde la página web o desde DC Soporte. «Compraron» son los que después pagaron un plan.')}
+    ${p('whatsapp-logo', 'Seguimiento', 'En «Pruebas en curso» están primero las que vencen antes. Si dejaron celular, el botón verde abre WhatsApp para escribirles.')}
+    ${p('shield-check', 'Sus ensayos aparte', 'Sus compras y pruebas internas no se cuentan, salvo que encienda el interruptor de abajo.')}
+    ${p('envelope-simple', 'Resumen por correo', 'Cada viernes a las 6:00 p. m. le llega a dcgestionjuridicaco@gmail.com el resumen de la semana.')}
+    </div><button class="cancelar" data-cerrar>Entendido</button>`);
 }
 
 /* ---------- Soporte (etapa 4): asistencia remota con el permiso que da cada despacho ---------- */
@@ -856,7 +1017,7 @@ async function cambiarUsuarios() {
         const r = await rpc('plataforma_limites_transaccional', datos);
         if (E.detalle && E.detalle.id === D.id) { E.detalle.usuarios_extra = r.usuarios_extra; E.detalle.procesos_extra = r.procesos_extra; }
         cerrar(); vistaDespachos();
-        if (r.pago_id) { E.ventas = null; E.detalle = null; abrirDespacho(D.id); }
+        if (r.pago_id) { E.ventas = null; E.analitica = null; E.detalle = null; abrirDespacho(D.id); }
         toast(`Listo. ${D.nombre} queda con ${L.u.t} ${L.u.t === 1 ? 'usuario' : 'usuarios'} y ${L.q.t} procesos${r.pago_id ? ` · pago de ${pesos(P.monto)} registrado en Ventas` : r.modo === 'obsequio' ? ' · como obsequio' : ''}.`);
       } catch (e) { h.querySelector('#lim-err').textContent = e.message || 'No se pudo guardar. Inténtelo de nuevo.'; ok.disabled = false; }
     };
@@ -1313,3 +1474,4 @@ else if (leerSesion()) iniciar(); else pintarEntrada();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+
