@@ -1,7 +1,7 @@
 /* DC Soporte · centro de control de la plataforma DC Gestión Jurídica
    Solo la cuenta de plataforma puede ver datos: cada consulta la verifica el servidor. */
 'use strict';
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 const SB = 'https://okvxxppudwbcldxpxyfw.supabase.co';
 const LLAVE = 'sb_publishable_oDR8SiWeo1owprP7to2azQ_S30AT_8Y';
 const CLAVE_SESION = 'dcsoporte-sesion';
@@ -9,7 +9,7 @@ const INACTIVIDAD_MIN = 15;
 const ZONA = 'America/Bogota';
 
 const $app = document.getElementById('app');
-const E = { vista: 'inicio', filtro: 'todos', busca: '', det: null, detTab: 'resumen', tablero: null, despachos: null, detalle: null, perfil: null, ventas: null, periodo: 'mes', verTodosMov: false, soporte: null, modo: null, vivo: null, todasAcc: false, sopTab: 'buzon', buzTab: 'abiertos', buzon: null, caso: null, casoId: null, vtab: 'mov', aper: 'mes', aatras: 0, aint: false, analitica: null };
+const E = { vista: 'inicio', filtro: 'todos', busca: '', det: null, detTab: 'resumen', tablero: null, despachos: null, detalle: null, perfil: null, ventas: null, periodo: 'mes', verTodosMov: false, soporte: null, modo: null, vivo: null, todasAcc: false, sopTab: 'buzon', buzTab: 'abiertos', buzon: null, caso: null, casoId: null, vtab: 'mov', aper: 'mes', aatras: 0, aint: false, analitica: null, wper: '24h', web: null, wanios: null };
 
 /* ---------- utilidades ---------- */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -75,7 +75,7 @@ async function salir(motivo) {
   const s = leerSesion();
   if (s) fetch(`${SB}/auth/v1/logout`, { method: 'POST', headers: { apikey: LLAVE, Authorization: 'Bearer ' + s.t } }).catch(() => { });
   pararVivo(); try { sessionStorage.removeItem(CLAVE_USO); } catch (e) { } document.querySelectorAll('.hoja').forEach(h => h.remove());
-  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, analitica: null, opiniones: null, vtab: 'mov', vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
+  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, analitica: null, web: null, opiniones: null, vtab: 'mov', vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
   pintarEntrada(motivo);
 }
 let reloj = null, vigilando = false;
@@ -297,7 +297,7 @@ function ir(destino) {
   const [v, sub] = String(destino).split(':');
   if (v === 'soporte') { E.modo = null; E.soporte = null; E.casoId = null; E.buzon = null; if (sub === 'asistencia') E.sopTab = 'asistencia'; else if (sub) { E.sopTab = 'buzon'; E.buzTab = sub; } }
   if (v === 'ajustes') { E.ajustes = null; E.ajSec = sub || null; }
-  pararVivo(); E.vista = v; if (v !== 'despachos') E.det = null; if (v === 'ventas') { E.analitica = null; E.opiniones = null; } scrollTo(0, 0); render();
+  pararVivo(); E.vista = v; if (v !== 'despachos') E.det = null; if (v === 'ventas') { E.analitica = null; E.web = null; E.opiniones = null; } scrollTo(0, 0); render();
   if (v === 'inicio' && E.tablero) cargar('tablero', () => rpc('dcsoporte_tablero_transaccional')).then(ok => ok && E.vista === 'inicio' && render());
 }
 function render() {
@@ -680,6 +680,7 @@ function menuDescarga(V) {
 }
 function vistaVentas() {
   if (E.vtab === 'ana') return vistaAnalitica();
+  if (E.vtab === 'web') return vistaWeb();
   if (E.vtab === 'op') return vistaOpiniones();
   const V = E.ventas && E.ventas.periodo === E.periodo ? E.ventas : null;
   const cab = `<header class="top2">${logoHtml()}<div><b>Ventas</b><small>Pagos procesados por Bold</small></div>
@@ -722,7 +723,7 @@ const hora12 = h => h === 0 ? '12 a. m.' : h < 12 ? `${h} a. m.` : h === 12 ? '1
 const pct = (a, b) => b > 0 ? Math.round(a * 100 / b) : 0;
 function pestanasVentas() {
   const t = E.vtab || 'mov';
-  return `<div class="pest"><button data-vtab="mov" class="${t === 'mov' ? 'on' : ''}">${ic('receipt', 'regular', 18)}Movimientos</button><button data-vtab="ana" class="${t === 'ana' ? 'on' : ''}">${ic('chart-line-up', 'regular', 18)}Analítica</button><button data-vtab="op" class="${t === 'op' ? 'on' : ''}">${ic('star', 'dt', 18)}Opiniones</button></div>`;
+  return `<div class="pest"><button data-vtab="mov" class="${t === 'mov' ? 'on' : ''}">${ic('receipt', 'regular', 18)}Movimientos</button><button data-vtab="ana" class="${t === 'ana' ? 'on' : ''}">${ic('chart-line-up', 'regular', 18)}Analítica</button><button data-vtab="web" class="${t === 'web' ? 'on' : ''}">${ic('globe', 'regular', 18)}Página web</button><button data-vtab="op" class="${t === 'op' ? 'on' : ''}">${ic('star', 'dt', 18)}Opiniones</button></div>`;
 }
 function enlazarPestanas() { $app.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { if ((E.vtab || 'mov') === b.dataset.vtab) return; E.vtab = b.dataset.vtab; scrollTo(0, 0); vistaVentas(); }); }
 function tituloAn(A) {
@@ -871,7 +872,160 @@ function comoAnalitica() {
     </div><button class="cancelar" data-cerrar>Entendido</button>`);
 }
 
-/* ---------- 1.8.0 · Opiniones: encuestas de valoración con estrellas de la app comercial ---------- */
+/* ---------- 1.8.0 · Página web: visitas a dcgestionjuridica.com (contador propio, sin cookies ni datos personales) ---------- */
+const WPER = [['24h', '24 h'], ['48h', '48 h'], ['72h', '72 h'], ['30d', '30 días'], ['60d', '60 días'], ['90d', '90 días'], ['1a', '1 año']];
+const anioCo = () => Number(new Date().toLocaleDateString('en-CA', { timeZone: ZONA }).slice(0, 4));
+const W_RUTAS = { '/': 'Inicio', '/insolvencia': 'Insolvencia (guía)', '/insolvencia-persona-natural-ley-2445': 'Insolvencia, Ley 2445', '/como-contar-terminos-judiciales': 'Cómo contar términos',
+  '/comprar': 'Comprar', '/renovar': 'Renovar', '/cartera-y-cobro-de-honorarios': 'Cartera y honorarios', '/vigilancia-de-procesos': 'Vigilancia de procesos' };
+const W_SECC = { accion: 'Verla en acción', modulos: 'Módulos', porque: 'Todo en una sola app', insolvencia: 'Insolvencia', celular: 'En el celular', portal: 'Portal del cliente', dia: 'Un día con la app',
+  seguridad: 'Seguridad', quienes: 'Quiénes somos', pasos: 'Tres pasos', planes: 'Planes y precios', prueba: 'Prueba gratis', preguntas: 'Preguntas', cierre: 'Cierre', legal: 'Información legal' };
+const W_ORIG = { 'Buscaron en Google': 'G', Google: 'G', 'Anuncio de Google': 'Ad', Directo: '→', Facebook: 'f', Instagram: 'IG', WhatsApp: 'W', LinkedIn: 'in', YouTube: 'YT', TikTok: 'TT', Correo: '@', Bing: 'B', 'Inteligencia artificial': 'IA' };
+const W_ORIG_T = { Google: 'Buscaron en Google', Directo: 'Escribieron la dirección', 'Otro buscador': 'Otro buscador' };
+const W_EQ = { celular: 'Celular', computador: 'Computador', tableta: 'Tableta', otro: 'Otro' };
+let nomPais = c => c;
+try { const dn = new Intl.DisplayNames(['es'], { type: 'region' }); nomPais = c => c === '??' ? 'Sin identificar' : (dn.of(c) || c); } catch (e) { }
+const wRuta = r => W_RUTAS[r] || r;
+const wOrig = o => W_ORIG_T[o] || o;
+function wSeg(s) { s = Math.round(s || 0); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`; }
+function wPers(W) { const t = W.tot || {}; return t.personas || 0; }
+function wTitulo(W) {
+  const p = W.periodo;
+  if (p.startsWith('y:')) return [`Año ${p.slice(2)}`, `Por meses · comparado con ${Number(p.slice(2)) - 1}`];
+  if (p === '1a') return ['Últimos 12 meses', 'Por meses · comparado con los 12 meses anteriores'];
+  const n = parseInt(p, 10);
+  return p.endsWith('h') ? [`Últimas ${n} horas`, `Por horas · comparado con las ${n} horas anteriores`] : [`Últimos ${n} días`, `Por días · comparado con los ${n} días anteriores`];
+}
+function wGrafica(W) {
+  const S = W.serie || [], n = Math.max(1, S.length), Wd = 600, H = 200, base = H - 4, alto = H - 16, bw = Wd / n, mx = Math.max(1, ...S.map(s => s.v || 0));
+  let g = `<svg class="an-graf" viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="gwO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d27a"/><stop offset="1" stop-color="#c58a12"/></linearGradient></defs>`;
+  for (let k = 1; k <= 3; k++) { const y = base - alto * k / 3; g += `<line x1="0" x2="${Wd}" y1="${y}" y2="${y}" stroke="#e6eaf2" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
+  const actual = W.periodo.startsWith('y:') && Number(W.periodo.slice(2)) !== anioCo() ? -1 : (() => { const a = fLocal(W.ahora); return S.findIndex(s => { const f = fLocal(s.f); return W.gran === 'hora' ? f.y === a.y && f.m === a.m && f.d === a.d && f.h === a.h : W.gran === 'dia' ? f.y === a.y && f.m === a.m && f.d === a.d : f.y === a.y && f.m === a.m; }); })();
+  S.forEach((s, k) => { if (!s.v) return; const h = Math.max(3, alto * s.v / mx); g += `<rect x="${k * bw + bw * .14}" y="${base - h}" width="${bw * .72}" height="${h}" rx="${Math.min(4, bw * .15)}" fill="${k === actual ? '#2c56b8' : 'url(#gwO)'}"/>`; });
+  g += `<line x1="0" x2="${Wd}" y1="${base}" y2="${base}" stroke="#d5dce8" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  const et = k => { const f = fLocal(S[k].f); return W.gran === 'hora' ? (k === S.length - 1 && actual === k ? 'ahora' : hora12(f.h)) : W.gran === 'dia' ? `${f.d} ${MESES_C[f.m - 1]}` : MESES_C[f.m - 1]; };
+  const L = S.length, idx = W.gran === 'mes' ? [0, 2, 4, 6, 8, 11] : [0, Math.round((L - 1) / 4), Math.round((L - 1) / 2), Math.round(3 * (L - 1) / 4), L - 1];
+  const vacio = !S.some(s => s.v);
+  return { html: `<div class="an-llena an-gwrap">${g}${vacio ? `<div class="an-sobre">${icA('chart-line-up', '#9aa6bd', 26)}Todavía no hay visitas en este periodo</div>` : ''}</div><div class="an-ejes">${[...new Set(idx)].filter(k => k < L).map(k => `<span>${esc(et(k))}</span>`).join('')}</div>`, actual };
+}
+function wRank(L, total, fmt, color, max, ini) {
+  if (!L.length) return '';
+  const T = total || L.reduce((s, x) => s + x.n, 0) || 1;
+  return L.slice(0, max).map((x, i) => `<div class="w-f"><span class="w-ib">${esc(ini ? ini(x, i) : String(i + 1))}</span><div class="w-tx"><span>${esc(fmt(x.t))}</span><i><u style="width:${Math.max(3, Math.round(x.n * 100 / T))}%;background:${color}"></u></i></div><em><b>${x.n}</b> · ${pct(x.n, T)}%</em></div>`).join('');
+}
+function vistaWeb() {
+  const per = E.wper || '24h';
+  const W = E.web && E.web.periodo === per ? E.web : null;
+  const anios = (W && W.anios) || E.wanios || [anioCo()];
+  const botones = WPER.concat(anios.slice(0, 2).map(y => ['y:' + y, String(y)]));
+  const cab = `<header class="top2">${logoHtml()}<div><b>Ventas</b><small>Visitas a la página web</small></div>
+    <button class="vol" style="margin-left:auto" id="w-como" aria-label="¿Cómo funciona?">${ic('question', 'dt', 22)}</button>
+    <button class="vol" id="w-bajar" aria-label="Descargar informe en PDF o Excel">${ic('download-simple', 'regular', 22)}</button></header>`;
+  const seg = `<div class="w-per" style="--n:${botones.length}">${botones.map(([v, t]) => `<button data-wper="${v}" class="${per === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  if (!W) {
+    pintar(cab + `<div class="cuerpo">${pestanasVentas()}${seg}<div class="cargando"></div></div>`); enlazarWeb(null);
+    cargar('web', () => rpc('dcsoporte_analitica_web_transaccional', { periodo: per })).then(ok => { if (ok && E.web) E.wanios = E.web.anios; if (ok && E.vista === 'ventas' && E.vtab === 'web') vistaWeb(); });
+    return;
+  }
+  const t = W.tot || {}, a = W.ant || {}, L = W.listas || {}, [tit, sub] = wTitulo(W);
+  const vivo = `<div class="w-vivo"><span class="pt"></span><div>Ahora mismo: <b>${W.vivo || 0}</b> ${W.vivo === 1 ? 'persona' : 'personas'} en la página</div><small>En vivo<br>se actualiza cada minuto</small></div>`;
+  const navp = `<div class="nav-per solo"><div>${esc(tit)}<small>${esc(sub)}</small></div></div>`;
+  const k = (icono, peso, n, l, [e, cl, fl]) => `<div class="k"><div class="l1">${ic(icono, peso, 24)}<b>${esc(n)}</b></div><span>${esc(l)}</span><em class="${cl}">${fl ? ic(fl, 'bold', 11) : ''}${esc(e)}</em></div>`;
+  const pv = t.vistas || 0, vis = t.visitas || 0, pers = t.personas || 0, prs = t.pruebas || 0;
+  const kpis = `<div class="kpis an-kpis">
+    ${k('users-three', 'regular', pers, pers === 1 ? 'Persona' : 'Personas', cambio(pers, a.personas || 0, true))}
+    ${k('eye', 'regular', vis, vis === 1 ? 'Visita' : 'Visitas', cambio(vis, a.visitas || 0))}
+    ${k('browser', 'regular', pv, 'Páginas vistas', [vis ? `${(pv / vis).toLocaleString('es-CO', { maximumFractionDigits: 1 })} por visita` : 'sin visitas aún', 'neu', ''])}
+    ${k('flask', 'dt', prs, prs === 1 ? 'Pidió prueba gratis' : 'Pidieron prueba gratis', [pers ? `${(prs * 100 / pers).toLocaleString('es-CO', { maximumFractionDigits: 1 })}% de las personas` : 'sin visitas aún', prs ? 'up' : 'neu', prs ? 'trend-up' : ''])}</div>`;
+  const tar = (icono, col, tt, cuerpo, pie, extra, peso) => `<div class="tar an-c"><h4>${icA(icono, col, 22, peso || 'dt')}<span class="tt">${tt}</span>${extra || ''}</h4>${cuerpo}<div class="an-pie">${pie}</div></div>`;
+  const vacio = (icono, txt) => `<div class="an-sobre">${icA(icono, '#9aa6bd', 26)}${txt}</div>`;
+  // 1 · movimiento
+  const G = wGrafica(W), S = W.serie || [];
+  let mejor = null; S.forEach(s => { if (s.v && (!mejor || s.v > mejor.v)) mejor = s; });
+  const tMejor = !mejor ? (W.inicio ? `Se empezó a medir el <b>${esc(new Date(W.inicio + 'T12:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))}</b>` : 'Aquí verá el movimiento de la página')
+    : (() => { const f = fLocal(mejor.f); const q = W.gran === 'hora' ? `${hora12(f.h)} a ${hora12((f.h + 1) % 24)}` : W.gran === 'dia' ? new Date(f.y, f.m - 1, f.d).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }) : new Date(f.y, f.m - 1, 1).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+      return `${W.gran === 'hora' ? 'Hora' : W.gran === 'dia' ? 'Día' : 'Mes'} con más movimiento: <b>${esc(q)}</b> · ${mejor.v} ${mejor.v === 1 ? 'vista' : 'vistas'}`; })();
+  const c1 = tar('chart-line-up', '#c58a12', W.gran === 'hora' ? 'Visitas por hora' : W.gran === 'dia' ? 'Visitas por día' : 'Visitas por mes',
+    `<div class="an-ley"><span><i style="background:#d9a53a"></i>Páginas vistas</span>${G.actual >= 0 ? `<span><i style="background:#2c56b8"></i>${W.gran === 'hora' ? 'Hora actual' : W.gran === 'dia' ? 'Hoy' : 'Este mes'}</span>` : ''}</div>${G.html}`, tMejor);
+  // 2 · país
+  const P = L.pais || [], totP = P.reduce((s, x) => s + x.n, 0);
+  const P5 = P.length > 6 ? P.slice(0, 5).concat([{ t: '+', n: P.slice(5).reduce((s, x) => s + x.n, 0), otros: P.length - 5 }]) : P;
+  const c2 = tar('globe', '#1d4ed8', '¿De qué país?',
+    `<div class="an-llena w-rk">${P.length ? wRank(P5, totP, c => c === '+' ? `Otros ${P.length - 5} países` : nomPais(c), 'linear-gradient(90deg,#1d4ed8,#60a5fa)', 6, x => x.t === '+' ? '+' : x.t === '??' ? '?' : x.t) : vacio('globe', 'Todavía no hay visitas para saber de dónde son')}</div>`,
+    P.length ? `<b>${P.length}</b> ${P.length === 1 ? 'país' : 'países'} · ${esc(nomPais(P[0].t))} es el <b>${pct(P[0].n, totP)} %</b>` : 'País de cada persona, según la hora de su equipo');
+  // 3 · origen
+  const O = L.origen || [], PO = L.prueba_origen || [];
+  const ad = O.find(x => x.t === 'Anuncio de Google'), adP = PO.find(x => x.t === 'Anuncio de Google');
+  const c3 = tar('signpost', '#c58a12', '¿Cómo llegaron?',
+    `<div class="an-llena w-rk">${O.length ? wRank(O, vis, wOrig, 'linear-gradient(90deg,#d9a53a,#c58a12)', 6, x => W_ORIG[x.t] || x.t.charAt(0).toUpperCase()) : vacio('signpost', 'Todavía no hay visitas en este periodo')}</div>`,
+    ad ? `El anuncio trajo <b>${ad.n}</b> ${ad.n === 1 ? 'visita' : 'visitas'} · <b>${adP ? adP.n : 0}</b> pidieron prueba` : O.length ? `Lo que más trae gente: <b>${esc(wOrig(O[0].t))}</b>` : 'Google, el anuncio, redes, WhatsApp o directo');
+  // 4 · páginas
+  const R = L.ruta || [], Fin = L.fin || [], Qt = L.quieto || [];
+  let sale = null; Qt.forEach(q => { const f = Fin.find(x => x.t === q.t); if (f && f.n >= 3 && (!sale || q.n > sale.n)) sale = { t: q.t, n: q.n, p: pct(q.n, f.n) }; });
+  const c4 = tar('files', '#1d4ed8', '¿Qué páginas ven?',
+    `<div class="an-llena w-rk">${R.length ? wRank(R, pv, wRuta, 'linear-gradient(90deg,#0f1e3d,#2c56b8)', 6) : vacio('files', 'Todavía no hay páginas vistas')}</div>`,
+    sale ? `Salen sin tocar nada: <b>${esc(wRuta(sale.t))}</b> (${sale.p} %)` : 'Cuántas veces se abrió cada página',
+    (L.seccion || []).length ? `<a id="w-secc">Secciones${ic('caret-right', 'bold', 12)}</a>` : '');
+  // 5 · clics
+  const C = L.clic || [], totC = C.reduce((s, x) => s + x.n, 0), B = {}; (L.baja || []).forEach(x => B[x.t] = x.n);
+  const bajan = B.n ? `<div class="w-baja">${[['n', 'Ven el inicio'], ['mitad', 'Bajan a la mitad'], ['planes', 'Ven los planes'], ['final', 'Llegan al final']].map(([c, l]) => `<div><b>${pct(B[c] || 0, B.n)}%</b>${l}</div>`).join('')}</div>` : '';
+  const c5 = tar('cursor-click', '#c58a12', '¿Dónde hacen clic?',
+    `<div class="an-llena w-rk w-clic">${C.length ? wRank(C, totC, x => x, 'linear-gradient(90deg,#d9a53a,#c58a12)', bajan ? 4 : 6) : (bajan ? '' : vacio('cursor-click', 'Todavía no hay clics en este periodo'))}${bajan}</div>`,
+    t.seg_n ? `Tiempo promedio en cada página: <b>${wSeg(t.seg_suma / t.seg_n)}</b>` : 'Botones y enlaces que más tocan', C.length > (bajan ? 4 : 6) ? `<a id="w-clics">Todos${ic('caret-right', 'bold', 12)}</a>` : '', 'regular');
+  // 6 · equipo
+  const Q = L.equipo || [], totQ = Q.reduce((s, x) => s + x.n, 0), colQ = { celular: '#0f1e3d', computador: '#2c56b8', tableta: '#d9a53a', otro: '#9aa6bd' };
+  const top3 = (X) => { const T = X.reduce((s, x) => s + x.n, 0); return X.length ? X.slice(0, 3).map(x => `${esc(x.t)} ${pct(x.n, T)}%`).join(' · ') : '—'; };
+  const c6 = tar('device-mobile', '#1d4ed8', '¿Desde qué equipo?',
+    `<div class="an-llena an-col">${totQ ? `<div class="an-mix">${Q.map(x => `<i style="width:${x.n * 100 / totQ}%;background:${colQ[x.t] || '#9aa6bd'}"></i>`).join('')}</div>
+    <div class="an-mixl">${Q.slice(0, 3).map(x => `<div><i style="background:${colQ[x.t] || '#9aa6bd'}"></i>${esc(W_EQ[x.t] || x.t)}<b>${x.n} · ${pct(x.n, totQ)}%</b></div>`).join('')}</div>` : `<div class="an-sobre chico">${icA('device-mobile', '#9aa6bd', 24)}Todavía no hay visitas en este periodo</div>`}
+    <div class="an-fila"><span>Navegador</span><b>${top3(L.navegador || [])}</b></div>
+    <div class="an-fila"><span>Sistema</span><b>${top3(L.sistema || [])}</b></div>
+    <div class="an-fila"><span>Personas que vuelven</span><b>${pers ? `${t.vuelven || 0} de ${pers} (${pct(t.vuelven || 0, pers)}%)` : '—'}</b></div></div>`,
+    totQ ? `La mayoría entra desde el <b>${esc((W_EQ[Q[0].t] || Q[0].t).toLowerCase())}</b>` : 'Celular, computador o tableta');
+  pintar(cab + `<div class="cuerpo">${pestanasVentas()}${seg}${navp}${vivo}${kpis}<div class="an-cols">${c1}${c2}${c3}${c4}${c5}${c6}</div></div>`);
+  enlazarWeb(W);
+}
+async function refrescarWeb() {
+  if (E.vista !== 'ventas' || E.vtab !== 'web') { pararVivo(); return; }
+  if (document.visibilityState !== 'visible' || document.querySelector('.hoja')) return;
+  try { const r = await rpc('dcsoporte_analitica_web_transaccional', { periodo: E.wper || '24h' }); if (E.vista === 'ventas' && E.vtab === 'web' && r && r.periodo === (E.wper || '24h')) { const y = scrollY; E.web = r; vistaWeb(); scrollTo(0, y); } } catch (e) { }
+}
+function enlazarWeb(W) {
+  enlazarPestanas();
+  if (!relojVivo) relojVivo = setInterval(refrescarWeb, 60000);
+  $app.querySelectorAll('[data-wper]').forEach(b => b.onclick = () => { if (E.wper === b.dataset.wper) return; E.wper = b.dataset.wper; vistaWeb(); });
+  const co = document.getElementById('w-como'); if (co) co.onclick = comoWeb;
+  const bj = document.getElementById('w-bajar'); if (bj) bj.onclick = () => W ? menuDescargaWeb(W) : toast('Espere a que carguen las visitas.');
+  const lista = (titulo, sub, L, fmt) => hojaSoporte(`<h4>${titulo}</h4><small>${sub}</small><div class="an-hoja-lista w-rk">${wRank(L, L.reduce((s, x) => s + x.n, 0), fmt, 'linear-gradient(90deg,#d9a53a,#c58a12)', 60)}</div><button class="cancelar" data-cerrar>Cerrar</button>`);
+  const sc = document.getElementById('w-secc'); if (sc && W) sc.onclick = () => { const B = {}; (W.listas.baja || []).forEach(x => B[x.t] = x.n);
+    hojaSoporte(`<h4>Secciones del inicio que más ven</h4><small>De cada 100 personas que abren el inicio, cuántas llegan a ver cada parte</small><div class="an-hoja-lista w-rk">${wRank(W.listas.seccion || [], B.n || 1, s => W_SECC[s] || s, 'linear-gradient(90deg,#0f1e3d,#2c56b8)', 30)}</div><button class="cancelar" data-cerrar>Cerrar</button>`); };
+  const cl = document.getElementById('w-clics'); if (cl && W) cl.onclick = () => lista('Todos los clics', 'Botones y enlaces que tocaron en este periodo', W.listas.clic || [], x => x);
+}
+function comoWeb() {
+  const p = (i, t, d) => `<div class="an-como-f">${icA(i, '#c58a12', 26)}<div><b>${t}</b><span>${d}</span></div></div>`;
+  hojaSoporte(`<h4>¿Cómo funciona «Página web»?</h4><small>Le muestra quién visita dcgestionjuridica.com y qué hace allí, con la hora de Colombia.</small>
+    <div class="an-como">
+    ${p('calendar-check', 'Escoja el periodo', '24, 48 y 72 horas se ven por horas; 30, 60 y 90 días, por días; el año, por meses. Se guarda este año y el anterior; lo más viejo se borra solo para no cargar el servidor.')}
+    ${p('pulse', 'En vivo', '«Ahora mismo» cuenta a las personas que tienen la página abierta en este momento. La pantalla se actualiza sola cada minuto.')}
+    ${p('users-three', 'Personas, visitas y páginas', 'Una persona se cuenta una vez por día en cada equipo. Una visita es cada vez que entra; en una visita puede abrir varias páginas.')}
+    ${p('globe', 'País', 'Se sabe por la zona horaria del celular o computador de la persona, sin pedirle la ubicación.')}
+    ${p('signpost', 'Cómo llegaron', 'Si vino buscando en Google, por el anuncio, por Facebook, Instagram, WhatsApp, por un enlace de otra página o escribiendo la dirección.')}
+    ${p('cursor-click', 'Clics y hasta dónde bajan', 'Cuenta los botones y enlaces que tocan, qué tanto bajan en el inicio y cuánto tiempo se quedan en cada página.')}
+    ${p('shield-check', 'Sin datos personales', 'No usa cookies ni guarda nombres, correos o direcciones de internet. Por eso no puede saber la edad ni el sexo.')}
+    </div><button class="cancelar" data-cerrar>Entendido</button>`);
+}
+function menuDescargaWeb(W) {
+  const [tit] = wTitulo(W);
+  hojaSoporte(`<h4>Descargar informe de visitas</h4><small>${esc(tit)} · ${(W.tot || {}).personas || 0} personas</small>
+    <button data-fmt="pdf">${ic('file-pdf', 'dt', 34).replace('class="ico"', 'class="ico" style="color:#b91c1c"')}<span><b>PDF</b><em>Para ver, imprimir o enviar</em></span>${ic('caret-right', 'bold', 16)}</button>
+    <button data-fmt="xlsx">${ic('microsoft-excel-logo', 'dt', 34).replace('class="ico"', 'class="ico" style="color:#15803d"')}<span><b>Excel</b><em>Todas las tablas, con filtros y totales</em></span>${ic('caret-right', 'bold', 16)}</button>
+    <button class="cancelar" data-cerrar>Cancelar</button>`, (h, cerrar) => h.querySelectorAll('[data-fmt]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.querySelector('em').textContent = 'Preparando el archivo…';
+    try { await (b.dataset.fmt === 'pdf' ? informeWebPDF(W) : informeWebExcel(W)); cerrar(); toast(b.dataset.fmt === 'pdf' ? 'Listo: el PDF quedó en sus descargas.' : 'Listo: el Excel quedó en sus descargas.'); }
+    catch (e) { console.error(e); b.disabled = false; b.querySelector('em').textContent = 'No se pudo crear. Toque para intentar de nuevo.'; }
+  }));
+}
+
+/* ---------- 1.8.1 · Opiniones: encuestas de valoración con estrellas de la app comercial ---------- */
 const OP_ESTADO = { publicada: ['En la página', 'e-pago'], no_publicada: ['No publicada', 'e-gris'], retirada: ['Permiso retirado', 'e-oro'], revisando: ['Revisando', 'e-prueba'] };
 const estrellasTxt = n => `<span class="op-est" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
 function vistaOpiniones() {
