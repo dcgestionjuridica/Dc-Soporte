@@ -519,3 +519,22 @@ html[data-tema="claro"] .an-inter .sw{background:#cfd6e3}
  .an-pr .dia{display:none}
  .an-emb .f .n{width:104px;font-size:12px}
 }
+/* 1.8.0 · Página web */
+.w-per{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--seg-bg);border:1px solid var(--k-borde);border-radius:13px;padding:4px;margin-bottom:12px}
+.w-per button{font-size:12.5px;font-weight:700;padding:8px 2px;border-radius:10px;color:var(--seg-t);white-space:nowrap}
+.w-per .on{background:linear-gradient(180deg,#f3d27a,#d9a53a);color:var(--navy)}
+@media (min-width:900px){ .w-per{grid-template-columns:repeat(var(--n),1fr)} }
+.w-vivo{display:flex;align-items:center;gap:10px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);border-radius:14px;padding:10px 13px;margin-bottom:12px;color:var(--texto);font-size:13.5px}
+.w-vivo .pt{width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 5px rgba(34,197,94,.22);flex:none;animation:wlat 2s ease-in-out infinite}
+@keyframes wlat{50%{box-shadow:0 0 0 2px rgba(34,197,94,.12)}}
+.w-vivo b{font-size:17px}.w-vivo small{margin-left:auto;color:var(--texto3);font-size:11px;text-align:right;line-height:1.3}
+.w-rk{display:flex;flex-direction:column;justify-content:space-evenly}
+.w-f{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:9px;font-size:12.5px;font-weight:700}
+.w-ib{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:#eef2f9;color:#0f1e3d;font-size:10.5px;font-weight:800;font-style:normal}
+.w-tx{min-width:0}.w-tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tarT)}
+.w-tx i{display:block;height:6px;border-radius:3px;background:#e7ebf2;margin-top:4px;overflow:hidden}.w-tx i u{display:block;height:100%;border-radius:3px}
+.w-f em{font-style:normal;text-align:right;color:var(--tarT2);font-size:11.5px;white-space:nowrap}.w-f em b{color:var(--tarT);font-size:12.5px}
+.w-baja{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.w-baja div{background:#f5f7fb;border-radius:10px;padding:6px 3px;text-align:center;font-size:10.5px;line-height:1.2;color:var(--tarT2)}.w-baja b{display:block;font-size:14px;color:var(--tarT)}
+.an-hoja-lista.w-rk{gap:12px;justify-content:flex-start;padding:4px 2px}
+@media (max-width:430px){ .pest{gap:6px} .pest button{font-size:12.5px;gap:5px;padding:10px 3px} .pest button .ico{width:16px;height:16px} }
