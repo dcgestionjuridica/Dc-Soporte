@@ -519,6 +519,24 @@ html[data-tema="claro"] .an-inter .sw{background:#cfd6e3}
  .an-pr .dia{display:none}
  .an-emb .f .n{width:104px;font-size:12px}
 }
+
+/* 1.8.0 · Opiniones */
+.op-dist{background:var(--k-bg);border:1px solid var(--k-borde);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:grid;gap:7px}
+.op-dist .f{display:grid;grid-template-columns:38px 1fr 30px;align-items:center;gap:10px;font-size:12.5px;color:var(--texto2)}
+.op-dist i{display:block;height:9px;border-radius:6px;background:var(--vol-bg);overflow:hidden}.op-dist i b{display:block;height:100%;background:linear-gradient(90deg,#f3d27a,#c58a12);border-radius:6px}
+.op-dist em{font-style:normal;text-align:right;font-weight:700;color:var(--texto)}
+.op-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.op-c{background:var(--k-bg);border:1px solid var(--k-borde);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.op-c.baja{border-color:rgba(198,40,40,.55)}
+.op-l1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.op-est{color:#e7b94a;font-size:17px;letter-spacing:1px}.op-est i{font-style:normal;opacity:.25}
+.op-q{font-weight:700;font-size:14px;color:var(--texto);overflow-wrap:anywhere}.op-q small{display:block;font-weight:500;font-size:12px;color:var(--texto3);margin-top:2px}
+.op-t{font-size:14px;line-height:1.5;color:var(--texto2);overflow-wrap:anywhere}.op-t.vacio{color:var(--texto3);font-style:italic}
+.op-mods{display:flex;flex-wrap:wrap;gap:5px}.op-mods span{font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px;background:#e4ecfb;color:#1d4ed8}
+.op-mot{font-size:11.5px;color:var(--texto3);line-height:1.45}
+.op-btn{align-self:flex-start;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:10px;border:1px solid var(--k-borde);background:var(--vol-bg);color:var(--texto)}
+.vacio-op{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:28px 12px;color:var(--texto2);background:var(--k-bg);border:1px solid var(--k-borde);border-radius:14px}
+.vacio-op b{color:var(--texto);font-size:15px}.vacio-op span{font-size:13px;max-width:340px}
 /* 1.8.0 · Página web */
 .w-per{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--seg-bg);border:1px solid var(--k-borde);border-radius:13px;padding:4px;margin-bottom:12px}
 .w-per button{font-size:12.5px;font-weight:700;padding:8px 2px;border-radius:10px;color:var(--seg-t);white-space:nowrap}

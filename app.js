@@ -1,7 +1,7 @@
 /* DC Soporte · centro de control de la plataforma DC Gestión Jurídica
    Solo la cuenta de plataforma puede ver datos: cada consulta la verifica el servidor. */
 'use strict';
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 const SB = 'https://okvxxppudwbcldxpxyfw.supabase.co';
 const LLAVE = 'sb_publishable_oDR8SiWeo1owprP7to2azQ_S30AT_8Y';
 const CLAVE_SESION = 'dcsoporte-sesion';
@@ -75,7 +75,7 @@ async function salir(motivo) {
   const s = leerSesion();
   if (s) fetch(`${SB}/auth/v1/logout`, { method: 'POST', headers: { apikey: LLAVE, Authorization: 'Bearer ' + s.t } }).catch(() => { });
   pararVivo(); try { sessionStorage.removeItem(CLAVE_USO); } catch (e) { } document.querySelectorAll('.hoja').forEach(h => h.remove());
-  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, analitica: null, web: null, vtab: 'mov', vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
+  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, analitica: null, web: null, opiniones: null, vtab: 'mov', vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
   pintarEntrada(motivo);
 }
 let reloj = null, vigilando = false;
@@ -297,7 +297,7 @@ function ir(destino) {
   const [v, sub] = String(destino).split(':');
   if (v === 'soporte') { E.modo = null; E.soporte = null; E.casoId = null; E.buzon = null; if (sub === 'asistencia') E.sopTab = 'asistencia'; else if (sub) { E.sopTab = 'buzon'; E.buzTab = sub; } }
   if (v === 'ajustes') { E.ajustes = null; E.ajSec = sub || null; }
-  pararVivo(); E.vista = v; if (v !== 'despachos') E.det = null; if (v === 'ventas') { E.analitica = null; E.web = null; } scrollTo(0, 0); render();
+  pararVivo(); E.vista = v; if (v !== 'despachos') E.det = null; if (v === 'ventas') { E.analitica = null; E.web = null; E.opiniones = null; } scrollTo(0, 0); render();
   if (v === 'inicio' && E.tablero) cargar('tablero', () => rpc('dcsoporte_tablero_transaccional')).then(ok => ok && E.vista === 'inicio' && render());
 }
 function render() {
@@ -681,6 +681,7 @@ function menuDescarga(V) {
 function vistaVentas() {
   if (E.vtab === 'ana') return vistaAnalitica();
   if (E.vtab === 'web') return vistaWeb();
+  if (E.vtab === 'op') return vistaOpiniones();
   const V = E.ventas && E.ventas.periodo === E.periodo ? E.ventas : null;
   const cab = `<header class="top2">${logoHtml()}<div><b>Ventas</b><small>Pagos procesados por Bold</small></div>
     <button class="vol" style="margin-left:auto" id="bajar" aria-label="Descargar informe en PDF o Excel">${ic('download-simple', 'regular', 22)}</button></header>`;
@@ -722,7 +723,7 @@ const hora12 = h => h === 0 ? '12 a. m.' : h < 12 ? `${h} a. m.` : h === 12 ? '1
 const pct = (a, b) => b > 0 ? Math.round(a * 100 / b) : 0;
 function pestanasVentas() {
   const t = E.vtab || 'mov';
-  return `<div class="pest"><button data-vtab="mov" class="${t === 'mov' ? 'on' : ''}">${ic('receipt', 'regular', 18)}Movimientos</button><button data-vtab="ana" class="${t === 'ana' ? 'on' : ''}">${ic('chart-line-up', 'regular', 18)}Analítica</button><button data-vtab="web" class="${t === 'web' ? 'on' : ''}">${ic('globe', 'regular', 18)}Página web</button></div>`;
+  return `<div class="pest"><button data-vtab="mov" class="${t === 'mov' ? 'on' : ''}">${ic('receipt', 'regular', 18)}Movimientos</button><button data-vtab="ana" class="${t === 'ana' ? 'on' : ''}">${ic('chart-line-up', 'regular', 18)}Analítica</button><button data-vtab="web" class="${t === 'web' ? 'on' : ''}">${ic('globe', 'regular', 18)}Página web</button><button data-vtab="op" class="${t === 'op' ? 'on' : ''}">${ic('star', 'dt', 18)}Opiniones</button></div>`;
 }
 function enlazarPestanas() { $app.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { if ((E.vtab || 'mov') === b.dataset.vtab) return; E.vtab = b.dataset.vtab; scrollTo(0, 0); vistaVentas(); }); }
 function tituloAn(A) {
@@ -1022,6 +1023,65 @@ function menuDescargaWeb(W) {
     try { await (b.dataset.fmt === 'pdf' ? informeWebPDF(W) : informeWebExcel(W)); cerrar(); toast(b.dataset.fmt === 'pdf' ? 'Listo: el PDF quedó en sus descargas.' : 'Listo: el Excel quedó en sus descargas.'); }
     catch (e) { console.error(e); b.disabled = false; b.querySelector('em').textContent = 'No se pudo crear. Toque para intentar de nuevo.'; }
   }));
+}
+
+/* ---------- 1.8.1 · Opiniones: encuestas de valoración con estrellas de la app comercial ---------- */
+const OP_ESTADO = { publicada: ['En la página', 'e-pago'], no_publicada: ['No publicada', 'e-gris'], retirada: ['Permiso retirado', 'e-oro'], revisando: ['Revisando', 'e-prueba'] };
+const estrellasTxt = n => `<span class="op-est" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+function vistaOpiniones() {
+  const O = E.opiniones;
+  const cab = `<header class="top2">${logoHtml()}<div><b>Ventas</b><small>Opiniones de quienes usan la app</small></div>
+    <button class="vol" style="margin-left:auto" id="op-como" aria-label="¿Cómo funciona?">${ic('question', 'dt', 22)}</button></header>`;
+  if (!O) {
+    pintar(cab + `<div class="cuerpo">${pestanasVentas()}<div class="cargando"></div></div>`); enlazarOpiniones();
+    cargar('opiniones', () => rpc('dcsoporte_opiniones_transaccional', {})).then(ok => ok && E.vista === 'ventas' && E.vtab === 'op' && vistaOpiniones());
+    return;
+  }
+  const R = O.resumen || {}, L = O.lista || [], tot = Number(R.total) || 0;
+  const k = (icono, peso, n, l) => `<div class="k"><div class="l1">${ic(icono, peso, 24)}<b>${esc(n)}</b></div><span>${esc(l)}</span></div>`;
+  const kpis = `<div class="kpis">
+    ${k('star', 'dt', tot ? String(R.promedio).replace('.', ',') : '—', 'Promedio')}
+    ${k('users-three', 'regular', tot, tot === 1 ? 'Valoración' : 'Valoraciones')}
+    ${k('globe', 'regular', Number(R.publicadas) || 0, 'En la página')}
+    ${k('warning-circle', 'regular', Number(R.bajas) || 0, 'Bajas (1-2)')}</div>`;
+  const pe = R.por_estrella || {}, maxE = Math.max(1, ...[1, 2, 3, 4, 5].map(n => Number(pe[n]) || 0));
+  const dist = `<div class="op-dist">${[5, 4, 3, 2, 1].map(n => `<div class="f"><span>${n} ★</span><i><b style="width:${Math.round((Number(pe[n]) || 0) * 100 / maxE)}%"></b></i><em>${Number(pe[n]) || 0}</em></div>`).join('')}</div>`;
+  const tarjeta = o => {
+    const [et, cl] = OP_ESTADO[o.estado] || ['—', 'e-gris'];
+    const quien = [o.despacho, o.usuario].filter(Boolean).join(' · ');
+    const pub = o.autorizacion === 'no' ? 'No autorizó publicarla' : `Autorizó publicar como «${esc(o.nombre_publico || (o.autorizacion === 'iniciales' ? 'iniciales' : 'nombre'))}»${o.ciudad ? ' · ' + esc(o.ciudad) : ''}`;
+    const accion = o.estado === 'publicada' ? `<button class="op-btn" data-op-ocultar="${Number(o.id)}">${ic('eye-slash', 'regular', 16)}Quitar de la página</button>`
+      : (o.estado === 'no_publicada' && o.autorizacion !== 'no' && o.estrellas >= 4) ? `<button class="op-btn" data-op-mostrar="${Number(o.id)}">${ic('eye', 'regular', 16)}Publicar</button>` : '';
+    return `<div class="op-c${o.estrellas <= 2 ? ' baja' : ''}"><div class="op-l1">${estrellasTxt(o.estrellas)}<span class="et ${cl}">${et}</span></div>
+      <p class="op-q">${esc(quien)}<small>${fecha(o.creado_en, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}${o.encuesta ? ` · encuesta ${o.encuesta}` : ' · desde el menú'}</small></p>
+      ${o.texto ? `<p class="op-t">«${esc(o.estado === 'publicada' && o.texto_publico ? o.texto_publico : o.texto)}»</p>` : '<p class="op-t vacio">Sin comentario</p>'}
+      ${(o.modulos || []).length ? `<div class="op-mods">${o.modulos.map(m => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+      <small class="op-mot">${pub}${o.motivo && o.motivo !== 'No autorizó publicarla' ? '<br>' + esc(o.motivo) : ''}</small>${accion}</div>`;
+  };
+  const lista = L.length ? `<div class="op-lista">${L.map(tarjeta).join('')}</div>`
+    : `<div class="vacio-op">${ic('star', 'dt', 30)}<b>Todavía no hay opiniones</b><span>La app las pide sola a los 10, 60 y 90 días de uso, y luego cada 90 días.</span></div>`;
+  pintar(cab + `<div class="cuerpo">${pestanasVentas()}${kpis}${tot ? dist : ''}${lista}</div>`);
+  enlazarOpiniones();
+}
+function enlazarOpiniones() {
+  enlazarPestanas();
+  const co = document.getElementById('op-como'); if (co) co.onclick = comoOpiniones;
+  const cambiar = (id, mostrar) => rpc('dcsoporte_opinion_mostrar_transaccional', { id, mostrar })
+    .then(() => { toast(mostrar ? 'Publicada en la página.' : 'Quitada de la página.'); E.opiniones = null; vistaOpiniones(); }).catch(e => toast(e.message));
+  $app.querySelectorAll('[data-op-ocultar]').forEach(b => b.onclick = () => cambiar(Number(b.dataset.opOcultar), false));
+  $app.querySelectorAll('[data-op-mostrar]').forEach(b => b.onclick = () => cambiar(Number(b.dataset.opMostrar), true));
+}
+function comoOpiniones() {
+  const p = (i, t, d) => `<div class="an-como-f">${icA(i, '#c58a12', 26)}<div><b>${t}</b><span>${d}</span></div></div>`;
+  hojaSoporte(`<h4>¿Cómo funcionan las Opiniones?</h4><small>Las encuestas con estrellas que responden quienes usan la app comercial.</small>
+    <div class="an-como">
+    ${p('calendar-check', 'Cuándo se piden', 'La app la pide sola a los 10, 60 y 90 días de uso de cada persona, y después cada 90 días. Responder es voluntario: nadie queda bloqueado. También pueden opinar cuando quieran desde «Mi opinión» en el menú.')}
+    ${p('check-circle', 'Se publican solas', 'Si la persona lo autoriza, las de 4 y 5 estrellas que la revisión automática ve positivas y respetuosas salen en dcgestionjuridica.com. Las malas palabras se tapan con ****.')}
+    ${p('warning-circle', 'Las bajas le avisan', 'Cuando alguien califica con 1 o 2 estrellas, le llega un aviso a este celular para que lo contacte.')}
+    ${p('eye-slash', 'Usted decide al final', 'Con «Quitar de la página» saca una opinión publicada. Con «Publicar» muestra una de 4 o 5 estrellas que la revisión dejó por fuera, siempre que la persona lo haya autorizado. El texto nunca se puede cambiar.')}
+    ${p('star', 'Un promedio honesto', 'El promedio cuenta la última valoración de cada persona, se publique o no. La sección de la página aparece sola cuando haya 3 opiniones publicadas.')}
+    ${p('envelope-simple', 'En el correo del viernes', 'El resumen semanal trae las opiniones de la semana y las que conviene atender.')}
+    </div><button class="cancelar" data-cerrar>Entendido</button>`);
 }
 
 /* ---------- Soporte (etapa 4): asistencia remota con el permiso que da cada despacho ---------- */
