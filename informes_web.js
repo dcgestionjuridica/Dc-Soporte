@@ -32,9 +32,9 @@ function datosInformeWeb(W) {
 }
 const nombreInformeWeb = (D, ext) => `Visitas a la página DC ${D.tit.toLowerCase()} ${new Date().toLocaleDateString('en-CA', { timeZone: ZONA })}.${ext}`;
 
-async function informeWebExcel(W) {
+async function informeWebExcel(W, X) {
   await cargarScript('vendor/exceljs-4.4.0.min.js?v=1');
-  const logo = await logoInforme(), D = datosInformeWeb(W);
+  const logo = await logoInforme(), D = X ? X.datos : datosInformeWeb(W), TIT = X ? X.titulo : 'Visitas a la página web';
   const wb = new ExcelJS.Workbook(); wb.creator = 'DC Soporte'; wb.company = 'DC Gestión Jurídica'; wb.created = new Date();
   const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } });
   const fuente = o => Object.assign({ name: 'Calibri', size: 11, color: { argb: 'FF1D2740' } }, o);
@@ -46,7 +46,7 @@ async function informeWebExcel(W) {
     for (let r = 1; r <= 2; r++) for (let c = 1; c <= n; c++) ws.getCell(r, c).fill = fill(INF.navy);
     ws.getRow(1).height = 34; ws.getRow(2).height = 22;
     ws.mergeCells(1, 2, 1, n); ws.mergeCells(2, 2, 2, n);
-    ws.getCell('B1').value = 'DC Gestión Jurídica  ·  Visitas a la página web'; ws.getCell('B1').font = fuente({ size: 17, bold: true, color: { argb: 'FFFFFFFF' } }); ws.getCell('B1').alignment = { vertical: 'bottom', indent: 1 };
+    ws.getCell('B1').value = 'DC Gestión Jurídica  ·  ' + TIT; ws.getCell('B1').font = fuente({ size: 17, bold: true, color: { argb: 'FFFFFFFF' } }); ws.getCell('B1').alignment = { vertical: 'bottom', indent: 1 };
     ws.getCell('B2').value = `${D.tit}  ·  Generado el ${fCol(new Date(), { day: '2-digit', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })} (hora de Colombia)`;
     ws.getCell('B2').font = fuente({ size: 10.5, color: { argb: 'FF' + INF.oro } }); ws.getCell('B2').alignment = { vertical: 'top', indent: 1 };
     for (let c = 1; c <= n; c++) ws.getCell(3, c).fill = fill(INF.oro);
@@ -79,34 +79,34 @@ async function informeWebExcel(W) {
     if (izq) rIzq = fin; else rDer = fin; izq = !izq;
   });
   r = Math.max(rIzq, rDer) + 1;
-  ws.mergeCells(r, 1, r, 7); ws.getCell(r, 1).value = `${INF.pie} · Contador propio de dcgestionjuridica.com, sin cookies ni datos personales · Hora de Colombia.`; ws.getCell(r, 1).font = fuente({ size: 9, italic: true, color: { argb: 'FF' + INF.gris } });
+  ws.mergeCells(r, 1, r, 7); ws.getCell(r, 1).value = `${INF.pie} · ${X ? X.pie : 'Contador propio de dcgestionjuridica.com, sin cookies ni datos personales'} · Hora de Colombia.`; ws.getCell(r, 1).font = fuente({ size: 9, italic: true, color: { argb: 'FF' + INF.gris } });
   // Hoja 2: movimiento
   const w2 = hoja('Movimiento', [30, 18, 18]);
-  titulo(w2, 5, `Visitas por ${D.gran.toLowerCase()}`);
-  encab(w2, 6, [D.gran, 'Páginas vistas', 'Personas']);
+  titulo(w2, 5, `${X ? X.serieTit : 'Visitas'} por ${D.gran.toLowerCase()}`);
+  encab(w2, 6, [D.gran].concat(X ? X.cols : ['Páginas vistas', 'Personas']));
   D.serie.forEach((f, i) => fila(w2, 7 + i, f, i));
   const rt = 7 + D.serie.length; w2.getRow(rt).values = ['TOTAL', { formula: `SUM(B7:B${rt - 1})`, result: D.serie.reduce((s, f) => s + f[1], 0) }, { formula: `SUM(C7:C${rt - 1})`, result: D.serie.reduce((s, f) => s + f[2], 0) }];
   w2.getRow(rt).eachCell(c => { c.fill = fill(INF.navy); c.font = fuente({ bold: true, color: { argb: 'FF' + INF.oro } }); c.alignment = { horizontal: 'center' }; }); w2.getRow(rt).height = 24;
   if (D.serie.length) w2.autoFilter = { from: { row: 6, column: 1 }, to: { row: rt - 1, column: 3 } };
   const buf = await wb.xlsx.writeBuffer();
-  bajarArchivo(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nombreInformeWeb(D, 'xlsx'));
+  bajarArchivo(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), X ? X.nombre('xlsx') : nombreInformeWeb(D, 'xlsx'));
 }
 
-async function informeWebPDF(W) {
+async function informeWebPDF(W, X) {
   await cargarScript('vendor/jspdf-2.5.2.umd.min.js?v=1');
   await cargarScript('vendor/jspdf-autotable-3.8.4.min.js?v=1');
-  const logo = await logoInforme(), D = datosInformeWeb(W);
+  const logo = await logoInforme(), D = X ? X.datos : datosInformeWeb(W), TIT = X ? X.titulo : 'Visitas a la página web';
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const Wp = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 12;
   const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-  doc.setProperties({ title: 'Visitas a la página web · DC Gestión Jurídica', author: 'DC Soporte', creator: 'DC Gestión Jurídica' });
+  doc.setProperties({ title: TIT + ' · DC Gestión Jurídica', author: 'DC Soporte', creator: 'DC Gestión Jurídica' });
   const cab = (primera) => { const alto = primera ? 30 : 15; doc.setFillColor(...rgb(INF.navy)); doc.rect(0, 0, Wp, alto, 'F'); doc.setFillColor(...rgb(INF.oro)); doc.rect(0, alto, Wp, 1.1, 'F');
     if (primera) { if (logo) doc.addImage(logo, 'PNG', M, 6, 18, 18);
-      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('Visitas a la página web', M + 24, 14);
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text(TIT, M + 24, 14);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...rgb(INF.oro)); doc.text(D.tit, M + 24, 21);
-      doc.setTextColor(205, 214, 232); doc.setFontSize(8.3); doc.text('dcgestionjuridica.com · ' + fCol(new Date(), { day: '2-digit', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' (hora de Colombia)', M + 24, 26);
-    } else { if (logo) doc.addImage(logo, 'PNG', M, 2.5, 10, 10); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text('Visitas a la página web', M + 14, 9.3);
+      doc.setTextColor(205, 214, 232); doc.setFontSize(8.3); doc.text((X ? 'DC Soporte · ' : 'dcgestionjuridica.com · ') + fCol(new Date(), { day: '2-digit', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' (hora de Colombia)', M + 24, 26);
+    } else { if (logo) doc.addImage(logo, 'PNG', M, 2.5, 10, 10); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(TIT, M + 14, 9.3);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...rgb(INF.oro)); doc.text(D.tit, Wp - M, 9.3, { align: 'right' }); } };
   cab(true);
   const g = 3.5, cw = (Wp - 2 * M - g * 4) / 5, y0 = 37, ch = 23;
@@ -118,7 +118,7 @@ async function informeWebPDF(W) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(6.6); doc.setTextColor(...rgb(INF.gris)); doc.text(doc.splitTextToSize(s, cw - 6).slice(0, 2), x + 4, y0 + 18.3); });
   // gráfica de barras sencilla
   let y = y0 + ch + 10;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...rgb(INF.navy)); doc.text(`Visitas por ${D.gran.toLowerCase()} · ${D.sub.split(' · ')[1] || ''}`, M, y);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...rgb(INF.navy)); doc.text(`${X ? X.serieTit : 'Visitas'} por ${D.gran.toLowerCase()}`, M, y);
   const gh = 34, gw = Wp - 2 * M, mx = Math.max(1, ...D.serie.map(s => s[1])), bw = gw / Math.max(1, D.serie.length);
   y += 4; doc.setDrawColor(...rgb(INF.linea)); doc.setLineWidth(.2); for (let k = 0; k <= 3; k++) doc.line(M, y + gh * k / 3, M + gw, y + gh * k / 3);
   D.serie.forEach((s, i) => { if (!s[1]) return; const h = gh * s[1] / mx; doc.setFillColor(...rgb('D9A53A')); doc.rect(M + i * bw + bw * .15, y + gh - h, bw * .7, h, 'F'); });
@@ -130,7 +130,7 @@ async function informeWebPDF(W) {
   const estilo = { theme: 'plain', styles: { font: 'helvetica', fontSize: 8, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: rgb('1D2740'), lineColor: rgb('E6EBF3'), lineWidth: { bottom: .2 } },
     headStyles: { fillColor: rgb(INF.navy), textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center', lineWidth: { bottom: .6 }, lineColor: rgb(INF.oro) }, alternateRowStyles: { fillColor: rgb(INF.cebra) },
     columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'center', cellWidth: 20 }, 2: { halign: 'center', cellWidth: 16 } } };
-  const pie = () => { doc.setDrawColor(...rgb(INF.linea)); doc.setLineWidth(.3); doc.line(M, H - 11, Wp - M, H - 11); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(...rgb(INF.gris)); doc.text(INF.pie + ' · Contador propio, sin cookies ni datos personales', M, H - 6.5); };
+  const pie = () => { doc.setDrawColor(...rgb(INF.linea)); doc.setLineWidth(.3); doc.line(M, H - 11, Wp - M, H - 11); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(...rgb(INF.gris)); doc.text(INF.pie + ' · ' + (X ? X.piePdf : 'Contador propio, sin cookies ni datos personales'), M, H - 6.5); };
   D.tablas.forEach(([tt, c1, c2, filas]) => {
     let yy = izq ? yI : yD; const x = izq ? M : M + colW + 6;
     const alto = 12 + 6.2 * Math.max(1, filas.length);
@@ -138,12 +138,12 @@ async function informeWebPDF(W) {
     const xx = izq ? M : M + colW + 6;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...rgb(INF.oroOsc)); doc.text(tt, xx, yy);
     doc.autoTable(Object.assign({}, estilo, { startY: yy + 2, margin: { left: xx, right: Wp - xx - colW, top: 24, bottom: 16 }, tableWidth: colW,
-      head: [[c1, c2, '%']], body: filas.length ? filas.map(f => [f[0], f[1], f[2].toLocaleString('es-CO') + '%']) : [[{ content: 'Sin datos en este periodo', colSpan: 3, styles: { fontStyle: 'italic', halign: 'center', textColor: rgb(INF.gris) } }]] }));
+      head: [[c1, c2, '%']], body: filas.length ? filas.map(f => [f[0], typeof f[1] === 'number' ? f[1].toLocaleString('es-CO') : f[1], f[2].toLocaleString('es-CO') + '%']) : [[{ content: 'Sin datos en este periodo', colSpan: 3, styles: { fontStyle: 'italic', halign: 'center', textColor: rgb(INF.gris) } }]] }));
     const fin = doc.lastAutoTable.finalY + 8;
     if (izq) yI = fin; else yD = fin; izq = !izq;
   });
   pie();
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); if (i > 1) pie(); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(...rgb(INF.gris)); doc.text(`Página ${i} de ${n}`, Wp - M, H - 6.5, { align: 'right' }); }
-  bajarArchivo(doc.output('blob'), nombreInformeWeb(D, 'pdf'));
+  bajarArchivo(doc.output('blob'), X ? X.nombre('pdf') : nombreInformeWeb(D, 'pdf'));
 }

@@ -1,7 +1,7 @@
 /* DC Soporte · centro de control de la plataforma DC Gestión Jurídica
    Solo la cuenta de plataforma puede ver datos: cada consulta la verifica el servidor. */
 'use strict';
-const VERSION = '1.8.1';
+const VERSION = '1.9.0';
 const SB = 'https://okvxxppudwbcldxpxyfw.supabase.co';
 const LLAVE = 'sb_publishable_oDR8SiWeo1owprP7to2azQ_S30AT_8Y';
 const CLAVE_SESION = 'dcsoporte-sesion';
@@ -75,7 +75,7 @@ async function salir(motivo) {
   const s = leerSesion();
   if (s) fetch(`${SB}/auth/v1/logout`, { method: 'POST', headers: { apikey: LLAVE, Authorization: 'Bearer ' + s.t } }).catch(() => { });
   pararVivo(); try { sessionStorage.removeItem(CLAVE_USO); } catch (e) { } document.querySelectorAll('.hoja').forEach(h => h.remove());
-  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, analitica: null, web: null, opiniones: null, vtab: 'mov', vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
+  pilaNav = []; borrarSesion(); Object.assign(E, { tablero: null, despachos: null, detalle: null, det: null, ventas: null, analitica: null, web: null, opiniones: null, docdai: null, dper: 'mes', datras: 0, vtab: 'mov', vista: 'inicio', soporte: null, modo: null, vivo: null, buzon: null, caso: null, casoId: null, ajustes: null, ajSec: null, borrador: '' });
   pintarEntrada(motivo);
 }
 let reloj = null, vigilando = false;
@@ -682,6 +682,7 @@ function vistaVentas() {
   if (E.vtab === 'ana') return vistaAnalitica();
   if (E.vtab === 'web') return vistaWeb();
   if (E.vtab === 'op') return vistaOpiniones();
+  if (E.vtab === 'dd') return vistaDocDai();
   const V = E.ventas && E.ventas.periodo === E.periodo ? E.ventas : null;
   const cab = `<header class="top2">${logoHtml()}<div><b>Ventas</b><small>Pagos procesados por Bold</small></div>
     <button class="vol" style="margin-left:auto" id="bajar" aria-label="Descargar informe en PDF o Excel">${ic('download-simple', 'regular', 22)}</button></header>`;
@@ -723,7 +724,7 @@ const hora12 = h => h === 0 ? '12 a. m.' : h < 12 ? `${h} a. m.` : h === 12 ? '1
 const pct = (a, b) => b > 0 ? Math.round(a * 100 / b) : 0;
 function pestanasVentas() {
   const t = E.vtab || 'mov';
-  return `<div class="pest"><button data-vtab="mov" class="${t === 'mov' ? 'on' : ''}">${ic('receipt', 'regular', 18)}Movimientos</button><button data-vtab="ana" class="${t === 'ana' ? 'on' : ''}">${ic('chart-line-up', 'regular', 18)}Analítica</button><button data-vtab="web" class="${t === 'web' ? 'on' : ''}">${ic('globe', 'regular', 18)}Página web</button><button data-vtab="op" class="${t === 'op' ? 'on' : ''}">${ic('star', 'dt', 18)}Opiniones</button></div>`;
+  return `<div class="pest"><button data-vtab="mov" class="${t === 'mov' ? 'on' : ''}">${ic('receipt', 'regular', 18)}Movimientos</button><button data-vtab="ana" class="${t === 'ana' ? 'on' : ''}">${ic('chart-line-up', 'regular', 18)}Analítica</button><button data-vtab="web" class="${t === 'web' ? 'on' : ''}">${ic('globe', 'regular', 18)}Página web</button><button data-vtab="op" class="${t === 'op' ? 'on' : ''}">${ic('star', 'dt', 18)}Opiniones</button><button data-vtab="dd" class="${t === 'dd' ? 'on' : ''}">${ic('sparkle', 'dt', 18)}Doc Dai</button></div>`;
 }
 function enlazarPestanas() { $app.querySelectorAll('[data-vtab]').forEach(b => b.onclick = () => { if ((E.vtab || 'mov') === b.dataset.vtab) return; E.vtab = b.dataset.vtab; scrollTo(0, 0); vistaVentas(); }); }
 function tituloAn(A) {

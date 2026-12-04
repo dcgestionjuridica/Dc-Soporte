@@ -556,3 +556,45 @@ html[data-tema="claro"] .an-inter .sw{background:#cfd6e3}
 .w-baja div{background:#f5f7fb;border-radius:10px;padding:6px 3px;text-align:center;font-size:10.5px;line-height:1.2;color:var(--tarT2)}.w-baja b{display:block;font-size:14px;color:var(--tarT)}
 .an-hoja-lista.w-rk{gap:12px;justify-content:flex-start;padding:4px 2px}
 @media (max-width:430px){ .pest{gap:6px} .pest button{font-size:12.5px;gap:5px;padding:10px 3px} .pest button .ico{width:16px;height:16px} }
+
+/* 1.9.0 · Doc Dai: consultas, cupo, paquetes, costo de la IA y saldo de Google */
+.pest button{min-width:0}
+@media (max-width:599px){
+ .pest{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+ .pest button{flex-direction:column;gap:3px;font-size:10.5px;letter-spacing:-.2px;padding:8px 2px;line-height:1.1;white-space:nowrap}
+ .pest button .ico{width:18px;height:18px}
+}
+.dd-cupo{display:flex;flex-direction:column;justify-content:space-evenly}
+.dd-f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 9px;align-items:center;font-size:12.5px;font-weight:700}
+.dd-f > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tarT)}
+.dd-f > em{font-style:normal;text-align:right;font-size:11.5px;color:var(--tarT2);white-space:nowrap}.dd-f > em b{color:var(--tarT);font-size:12.5px}
+.dd-f > i{grid-column:1/3;display:flex;height:7px;border-radius:4px;background:#e7ebf2;overflow:hidden}
+.dd-f > i u{display:block;height:100%;border-radius:4px}
+.dd-etq{display:inline-block;font-style:normal;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;margin-left:6px;vertical-align:1px}
+.dd-etq.r{background:#fde8e8;color:#c62828}.dd-etq.a{background:#fff4d6;color:#a26b00}.dd-etq.v{background:#e3f5ea;color:#15803d}.dd-etq.g{background:#eef1f6;color:#5b6478}
+.an-hoja-lista.dd-cupo{gap:14px;justify-content:flex-start;padding:4px 2px}
+.dd-din{display:flex;flex-direction:column;justify-content:space-evenly}
+.dd-din .an-fila b{font-size:13px}
+.dd-din .an-fila span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd-din .dd-tot{border-top:2px solid var(--tarT);padding-top:8px}
+.dd-din .dd-tot span{color:var(--tarT);font-weight:800}.dd-din .dd-tot b{color:#15803d;font-size:16px}
+.dd-neg{color:#c62828!important}
+.dd-saldo{display:block;width:100%;text-align:left;background:#f5f7fb;border-radius:12px;padding:9px 11px;margin-top:6px;color:var(--tarT)}
+.dd-saldo > b{font-size:12.5px}
+.dd-saldo .bar{display:flex;height:9px;border-radius:5px;background:#e3e8f0;overflow:hidden;margin:6px 0 4px}
+.dd-saldo .bar u{display:block;border-radius:5px}
+.dd-saldo small{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--tarT2);white-space:nowrap}
+.dd-anotar{display:flex;align-items:center;gap:10px;border:1.5px dashed #d9a53a;background:#fffaf0;cursor:pointer}
+.dd-anotar .ico{color:#c58a12;flex:none}.dd-anotar span{display:flex;flex-direction:column;gap:1px}.dd-anotar small{display:block;font-size:11px;color:var(--tarT2);white-space:normal}
+.dd-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dd-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--tarT2)}
+.dd-recs{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.dd-rc{display:flex;align-items:center;gap:10px;background:#f5f7fb;border-radius:12px;padding:9px 11px}
+.dd-rc span{flex:1;min-width:0;display:flex;flex-direction:column}.dd-rc small{font-size:11.5px;color:var(--tarT2)}
+.dd-rc button{flex:none;min-width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#5b6478;border:1px solid #e1e6ef;font-size:12px;font-weight:700;padding:0 8px}
+.dd-rc button.seguro{background:#c62828;color:#fff;border-color:#c62828}
+.hoja .dd-rc button{width:auto;margin:0;padding:0 8px;gap:0;box-shadow:none;background:#fff;justify-content:center}
+.hoja .dd-rc button.seguro{background:#c62828;color:#fff}
+.hoja .dd-rc b{font-size:15px}
+.hoja .dd-form .campo{margin:0;min-height:44px}
+.hoja #rc-nota{margin:8px 0 0;min-height:44px}
