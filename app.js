@@ -1,7 +1,7 @@
 /* DC Soporte · centro de control de la plataforma DC Gestión Jurídica
    Solo la cuenta de plataforma puede ver datos: cada consulta la verifica el servidor. */
 'use strict';
-const VERSION = '1.9.1';
+const VERSION = '1.9.2';
 const SB = 'https://okvxxppudwbcldxpxyfw.supabase.co';
 const LLAVE = 'sb_publishable_oDR8SiWeo1owprP7to2azQ_S30AT_8Y';
 const CLAVE_SESION = 'dcsoporte-sesion';
@@ -1174,23 +1174,25 @@ async function cambiarUsuarios() {
     u: { base: I.usuarios_plan, uso: I.usuarios_en_uso, min: Math.max(1, I.usuarios_en_uso), max: I.usuarios_plan + 500, paso: 1, t: I.usuarios_plan + I.usuarios_extra, uno: 'usuario', var: 'usuarios', icono: 'users-three', tit: 'Usuarios' },
     q: { base: I.procesos_plan, uso: I.procesos_en_uso, min: I.procesos_en_uso, max: I.procesos_plan + 100000, paso: 10, t: I.procesos_plan + I.procesos_extra, uno: 'proceso', var: 'procesos', icono: 'folders', tit: 'Procesos en vigilancia' },
     /* 05/12/2026 · Doc Dai: con o sin IA y cuántas consultas al mes (regalo, nunca genera cobro). */
-    ia: { base: I.doc_dai_plan != null ? I.doc_dai_plan : 50, uso: I.doc_dai_usadas || 0, min: 10, max: 2000, paso: 10, uno: 'consulta al mes', var: 'consultas al mes', icono: 'sparkle', tit: 'Doc Dai (IA)' },
+    ia: { base: I.doc_dai_plan != null ? I.doc_dai_plan : 50, uso: I.doc_dai_usadas || 0, min: 10, max: 2000, paso: 10, uno: 'consulta paga al mes', var: 'consultas pagas al mes', icono: 'sparkle', tit: 'Doc Dai (IA)' },
   };
-  L.ia.t = I.doc_dai_cupo != null ? Number(I.doc_dai_cupo) : L.ia.base;
+  /* En el plan Prueba, sin cupo propio, Doc Dai trabaja solo con la IA gratuita (0 consultas pagas). */
+  const soloGratis = I.doc_dai_propio == null && D.plan && D.plan.nombre === 'Prueba';
+  L.ia.t = soloGratis ? 0 : I.doc_dai_cupo != null ? Number(I.doc_dai_cupo) : L.ia.base;
   const K = ['u', 'q', 'ia'];
   L.u.t = Math.max(L.u.min, L.u.t); L.q.t = Math.max(L.q.min, L.q.t);
   const ini = { u: L.u.t, q: L.q.t, ia: L.ia.t };
   const esPago = I.tipo === 'pago';
   const P = { modo: 'pago', monto: 0, medio: 'Transferencia', comp: '' };
   const bloque = k => `<div class="lim-b${k === 'ia' ? ' lim-ia' : ''}"><div class="lim-tit">${ic(L[k].icono, 'dt', 20)}${L[k].tit}</div>
-    ${k === 'ia' ? '<div class="lim-si"><button data-ia="1">Con Doc Dai</button><button data-ia="0">Sin Doc Dai</button></div>' : ''}
+    ${k === 'ia' ? '<div class="lim-si"><button data-ia="1">Con consultas pagas</button><button data-ia="0">Solo IA gratuita</button></div>' : ''}
     <div class="lim-num"><button data-k="${k}" data-d="-1" aria-label="Menos">−</button><div><input id="lim-${k}" inputmode="numeric" aria-label="${L[k].tit}"><span id="lim-${k}-u"></span></div><button data-k="${k}" data-d="1" aria-label="Más">+</button></div>
     <div class="lim-det" id="lim-${k}-det"></div></div>`;
   hojaSoporte(`<div class="hdr"><h4>Usuarios, procesos y Doc Dai</h4></div>
-    <small>${esc(D.nombre)} · plan ${esc(D.plan.nombre)} (incluye ${L.u.base} ${L.u.base === 1 ? 'usuario' : 'usuarios'}, ${L.q.base} procesos y ${L.ia.base} consultas de Doc Dai al mes)</small>
+    <small>${esc(D.nombre)} · plan ${esc(D.plan.nombre)} (incluye ${L.u.base} ${L.u.base === 1 ? 'usuario' : 'usuarios'}${D.plan.nombre === 'Prueba' ? ' y ' + L.q.base + ' procesos; Doc Dai con IA gratuita' : `, ${L.q.base} procesos y ${L.ia.base} consultas pagas de Doc Dai al mes`})</small>
     <div class="lim-dos lim-3">${bloque('u')}${bloque('q')}${bloque('ia')}</div>
     <div id="lim-pago"></div>
-    <div class="nota">${ic('info', 'regular', 15)}Rige de inmediato. Puede subirlo o bajarlo cuando quiera, pero nunca por debajo de lo que ya está en uso.${esPago ? '' : ' Este despacho no es de pago: los extras van sin cobro.'} Las consultas de Doc Dai que cambie aquí van siempre de regalo.</div>
+    <div class="nota">${ic('info', 'regular', 15)}Rige de inmediato. Puede subirlo o bajarlo cuando quiera, pero nunca por debajo de lo que ya está en uso.${esPago ? '' : ' Este despacho no es de pago: los extras van sin cobro.'} Las consultas pagas de Doc Dai que dé aquí van siempre de regalo; con «Solo IA gratuita», Doc Dai sigue funcionando con Gemini gratis.</div>
     <div class="nd-err" id="lim-err"></div>
     <div class="acc"><button class="btn az" data-cerrar>Cancelar</button><button class="btn oro" id="lim-ok"><span class="cir">${ic('check', 'bold', 15)}</span>Guardar</button></div>`, (h, cerrar) => {
     h.classList.add('nd', 'lim');
@@ -1199,7 +1201,8 @@ async function cambiarUsuarios() {
         const x = L[k], sinIa = k === 'ia' && x.t === 0;
         if (!soloTexto) h.querySelector('#lim-' + k).value = x.t;
         h.querySelector(`#lim-${k}-u`).textContent = x.t === 1 ? x.uno : x.var;
-        h.querySelector(`#lim-${k}-det`).innerHTML = sinIa ? '<b>Sin Doc Dai</b>: no lo verá en su app' : (x.t === x.base ? 'Lo que incluye el plan' : x.t > x.base ? `${x.base} del plan + <b>${x.t - x.base} extra</b>` : `<b>${x.base - x.t} menos</b> de lo que incluye el plan`) + (k === 'ia' ? ` · ${x.uso} usadas este mes` : ` · ${x.uso} en uso`);
+        h.querySelector(`#lim-${k}-det`).innerHTML = sinIa ? '<b>Solo IA gratuita</b>: sigue con Gemini gratis' : (x.t === x.base ? 'Lo que incluye el plan' : x.t > x.base ? `${x.base} del plan + <b>${x.t - x.base} extra</b>` : `<b>${x.base - x.t} menos</b> de lo que incluye el plan`) + (k === 'ia' ? ` · ${x.uso} usadas este mes` : ` · ${x.uso} en uso`);
+        if (k === 'ia' && !sinIa && D.plan.nombre === 'Prueba') h.querySelector('#lim-ia-det').innerHTML = `<b>De regalo</b> · ${x.uso} usadas este mes`;
         h.querySelector(`[data-k="${k}"][data-d="-1"]`).disabled = sinIa || x.t <= x.min;
         h.querySelector(`[data-k="${k}"][data-d="1"]`).disabled = sinIa || x.t >= x.max;
         if (k === 'ia') { h.querySelector('#lim-ia').disabled = sinIa; h.querySelector('.lim-ia').classList.toggle('apagado', sinIa);
@@ -1221,7 +1224,7 @@ async function cambiarUsuarios() {
       const mo = caja.querySelector('#lim-monto'); if (mo) { mo.oninput = () => { P.monto = numPesos(mo.value); }; mo.onblur = () => { mo.value = P.monto ? pesos(P.monto) : ''; }; }
       const co = caja.querySelector('#lim-comp'); if (co) co.oninput = () => { P.comp = co.value; };
     };
-    h.querySelectorAll('[data-ia]').forEach(b => b.onclick = () => { L.ia.t = b.dataset.ia === '1' ? (ini.ia || L.ia.base || 50) : 0; pintar(); });
+    h.querySelectorAll('[data-ia]').forEach(b => b.onclick = () => { L.ia.t = b.dataset.ia === '1' ? (L.ia.t || ini.ia || L.ia.base || 50) : 0; pintar(); });
     h.querySelectorAll('.lim-num button').forEach(b => b.onclick = () => { const x = L[b.dataset.k], d = Number(b.dataset.d);
       x.t = Math.max(x.min, Math.min(x.max, d > 0 ? Math.floor(x.t / x.paso) * x.paso + x.paso : Math.ceil(x.t / x.paso) * x.paso - x.paso));
       h.querySelector('#lim-err').textContent = ''; pintar(); });
@@ -1242,7 +1245,7 @@ async function cambiarUsuarios() {
         if (E.detalle && E.detalle.id === D.id) { E.detalle.usuarios_extra = r.usuarios_extra; E.detalle.procesos_extra = r.procesos_extra; }
         cerrar(); vistaDespachos();
         if (r.pago_id) { E.ventas = null; E.analitica = null; E.detalle = null; abrirDespacho(D.id); }
-        toast(`Listo. ${D.nombre} queda con ${L.u.t} ${L.u.t === 1 ? 'usuario' : 'usuarios'}, ${L.q.t} procesos y ${L.ia.t ? L.ia.t + ' consultas de Doc Dai al mes' : 'sin Doc Dai'}${r.pago_id ? ` · pago de ${pesos(P.monto)} registrado en Ventas` : r.modo === 'obsequio' ? ' · como obsequio' : ''}.`);
+        toast(`Listo. ${D.nombre} queda con ${L.u.t} ${L.u.t === 1 ? 'usuario' : 'usuarios'}, ${L.q.t} procesos y ${L.ia.t ? L.ia.t + ' consultas pagas de Doc Dai al mes' : 'Doc Dai con IA gratuita'}${r.pago_id ? ` · pago de ${pesos(P.monto)} registrado en Ventas` : r.modo === 'obsequio' ? ' · como obsequio' : ''}.`);
       } catch (e) { h.querySelector('#lim-err').textContent = e.message || 'No se pudo guardar. Inténtelo de nuevo.'; ok.disabled = false; }
     };
   });
@@ -1388,7 +1391,7 @@ async function nuevoDespacho() {
   const P = E.planes;
   const prueba = P.find(x => x.nombre === 'Prueba'), venta = P.filter(x => x.nombre !== 'Prueba' && x.activo !== false);
   const N = { tipo: 'prueba', nombre: '', titular: '', correo: '', planPrueba: prueba ? prueba.id : (venta[0] || {}).id, planPago: (venta.find(x => x.nombre === 'Despacho') || venta[0] || {}).id,
-    ue: 0, pe: 0, dias: 30, meses: 12, otro: false, medio: 'Transferencia', monto: null, comp: '', ia: true, cupo: null };
+    ue: 0, pe: 0, dias: 30, meses: 12, otro: false, medio: 'Transferencia', monto: null, comp: '', ia: false, cupo: null };
   hojaSoporte('<div id="nd"></div>', (h, cerrar) => {
     h.classList.add('nd'); h.onclick = null;
     const caja = h.querySelector('#nd');
@@ -1404,11 +1407,12 @@ async function nuevoDespacho() {
       const lista = pago ? venta : [prueba, ...venta.filter(x => x.nombre !== 'Independiente')].filter(Boolean);
       const planes = `<div class="planes">${lista.map(x => `<button data-pl="${x.id}" class="${pl && x.id === pl.id ? 'on' : ''}"><b>${esc(x.nombre)}</b><em>${x.usuarios} ${x.usuarios === 1 ? 'usuario' : 'usuarios'}<br>${Number(x.procesos || 0).toLocaleString('es-CO')} procesos</em><strong>${pago ? pesos(x.mensual) + '/mes' : 'Sin cobro'}</strong></button>`).join('')}</div>`;
       const mas = (k, icono, t) => `<div class="mas"><span>${ic(icono, 'regular', 18)}${t}</span><span><button data-mas="${k}" data-d="-1" aria-label="Menos">−</button><b>${N[k]}</b><button data-mas="${k}" data-d="1" aria-label="Más">+</button></span></div>`;
-      /* 05/12/2026 · Doc Dai en pruebas y regalos: con o sin IA, y cuántas consultas al mes. En los de pago rige el cupo del plan. */
+      /* 05/12/2026 · Doc Dai en pruebas y regalos (aprobado por Darío): consultas pagas al mes (regalo) o solo la IA gratuita
+         de Gemini, que es lo de siempre en las pruebas. Doc Dai nunca se apaga. En los de pago rige el cupo del plan. */
       const ia = pago ? '' : `<div class="sub-t">3 · Doc Dai (asistente con IA)</div>
-          <div class="chips dos"><button data-ia="1" class="${N.ia ? 'on' : ''}">Con Doc Dai</button><button data-ia="0" class="${N.ia ? '' : 'on'}">Sin Doc Dai</button></div>
-          ${N.ia ? `<div style="margin-top:8px">${mas('cupo', 'sparkle', 'Consultas al mes')}</div>` : `<div class="nota">No verá a Doc Dai en su app. Puede dárselo después desde el despacho.</div>`}`;
-      const textoIa = N.ia ? `Con Doc Dai: <b>${N.cupo} ${N.cupo === 1 ? 'consulta' : 'consultas'} al mes</b>` : '<b>Sin Doc Dai</b>';
+          <div class="chips dos"><button data-ia="1" class="${N.ia ? 'on' : ''}">Con consultas pagas</button><button data-ia="0" class="${N.ia ? '' : 'on'}">Solo IA gratuita</button></div>
+          ${N.ia ? `<div style="margin-top:8px">${mas('cupo', 'sparkle', 'Consultas pagas al mes')}</div>` : `<div class="nota">Doc Dai igual funciona con la IA gratuita de Gemini (a veces más lenta). Puede regalarle consultas pagas después desde el despacho.</div>`}`;
+      const textoIa = N.ia ? `Doc Dai con <b>${N.cupo} ${N.cupo === 1 ? 'consulta paga' : 'consultas pagas'} al mes</b>` : 'Doc Dai con <b>IA gratuita</b>';
       const chips = (L, val, attr) => `<div class="chips">${L.map(([v, t]) => `<button ${attr}="${v}" class="${String(v) === String(val) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
       const vence = pago ? vencePrevio(diasDeMeses(N.meses)) : vencePrevio(N.dias);
       const tiempoPago = N.otro ? 'otro' : N.meses;
@@ -1475,7 +1479,7 @@ async function nuevoDespacho() {
 /** Ventana «¡Listo!»: enlace corto para que el titular cree su contraseña, enviado también por correo, con «Reenviar». */
 async function despachoListo(R) {
   const tiempo = R.tipo === 'pago' ? (R.meses === 12 ? '1 año' : R.meses === 1 ? '1 mes' : R.meses + ' meses') : ((TIEMPO_PRUEBA.find(x => x[0] === R.dias) || [0, ''])[1] + ' de prueba');
-  const detalle = R.tipo === 'pago' ? `Plan ${R.plan} · ${tiempo} · vence ${fecha(R.hasta)} · ${pesos(R.monto)} registrado en Ventas` : `Plan ${R.plan} · ${tiempo}${R.hasta ? ' · vence ' + fecha(R.hasta) : ''} · sin cobro · ${R.cupo ? `Doc Dai ${R.cupo} consultas al mes` : 'sin Doc Dai'}`;
+  const detalle = R.tipo === 'pago' ? `Plan ${R.plan} · ${tiempo} · vence ${fecha(R.hasta)} · ${pesos(R.monto)} registrado en Ventas` : `Plan ${R.plan} · ${tiempo}${R.hasta ? ' · vence ' + fecha(R.hasta) : ''} · sin cobro · ${R.cupo ? `Doc Dai con ${R.cupo} consultas pagas al mes` : 'Doc Dai con IA gratuita'}`;
   hojaSoporte(`<div id="nd-ok"></div>`, (h, cerrar) => {
     h.classList.add('nd');
     const caja = h.querySelector('#nd-ok');
