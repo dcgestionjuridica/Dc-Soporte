@@ -1,4 +1,4 @@
-/* DC Soporte 1.9.0 · Doc Dai: consultas, cupo de cada despacho, paquetes comprados, costo de la IA y saldo de Google.
+/* DC Soporte 1.9.1 (cupo según el plan: 50/100/200) · Doc Dai: consultas, cupo de cada despacho, paquetes comprados, costo de la IA y saldo de Google.
    Solo la app comercial. Datos: dcsoporte_analitica_doc_dai_transaccional (servidor, hora de Colombia).
    El texto de las conversaciones nunca llega aquí: el servidor solo anota quién, cuándo, qué llave y cuánto costó. */
 'use strict';
@@ -31,10 +31,10 @@ function ddGrafica(D) {
   return `<div class="an-llena an-gwrap">${g}${vacio ? `<div class="an-sobre">${icA('sparkle', '#9aa6bd', 26)}Todavía no hay consultas que descuenten en este periodo</div>` : ''}</div><div class="an-ejes">${[...new Set(idx)].filter(k => k >= 0 && k < L).map(k => `<span>${esc(et(k))}</span>`).join('')}</div>`;
 }
 function ddCupo(d) {
-  const base = Math.min(50, d.base || 0), p = base * 2;
-  const [t, cl] = d.prueba ? ['Prueba', 'g'] : d.saldo > 0 && d.compro ? ['Compró', 'v'] : base >= 50 ? ['Sin cupo', 'r'] : base >= 40 ? ['Casi lleno', 'a'] : ['', ''];
-  const col = d.saldo > 0 ? '#15803d' : base >= 50 ? '#c62828' : base >= 40 ? '#d9a53a' : '#1d4ed8';
-  return `<div class="dd-f"><span>${esc(d.nombre)}${t ? `<em class="dd-etq ${cl}">${t}</em>` : ''}</span><em><b>${base}</b>/50${d.saldo ? ` · +${d.saldo}` : ''}</em><i><u style="width:${p}%;background:${col}"></u></i></div>`;
+  const cupo = d.cupo || 50, base = Math.min(cupo, d.base || 0), p = Math.round(base * 100 / cupo), casi = Math.ceil(cupo * 0.8);
+  const [t, cl] = d.prueba ? ['Prueba', 'g'] : d.saldo > 0 && d.compro ? ['Compró', 'v'] : base >= cupo ? ['Sin cupo', 'r'] : base >= casi ? ['Casi lleno', 'a'] : ['', ''];
+  const col = d.saldo > 0 ? '#15803d' : base >= cupo ? '#c62828' : base >= casi ? '#d9a53a' : '#1d4ed8';
+  return `<div class="dd-f"><span>${esc(d.nombre)}${t ? `<em class="dd-etq ${cl}">${t}</em>` : ''}</span><em><b>${base}</b>/${cupo}${d.saldo ? ` · +${d.saldo}` : ''}</em><i><u style="width:${p}%;background:${col}"></u></i></div>`;
 }
 function vistaDocDai() {
   const per = E.dper || 'mes', atras = E.datras || 0;
@@ -66,13 +66,13 @@ function vistaDocDai() {
   const tMejor = D.mejor ? (() => { const d = ddFecha(D.mejor.f, D.periodo === 'mes' ? { weekday: 'long', day: 'numeric' } : { month: 'long', year: 'numeric' });
     return `${D.periodo === 'mes' ? 'Día' : 'Mes'} con más consultas: <b>${esc(d)}</b> · ${D.mejor.n} ${D.mejor.n === 1 ? 'consulta' : 'consultas'}`; })() : 'Solo cuentan las consultas que descuentan';
   const c1 = tar('chart-line-up', '#c58a12', D.periodo === 'mes' ? 'Consultas por día' : 'Consultas por mes',
-    `<div class="an-ley"><span><i style="background:#d9a53a"></i>Del cupo del mes (50)</span><span><i style="background:#2c56b8"></i>De paquetes comprados</span></div>${ddGrafica(D)}`, tMejor);
+    `<div class="an-ley"><span><i style="background:#d9a53a"></i>Del cupo del mes (según el plan)</span><span><i style="background:#2c56b8"></i>De paquetes comprados</span></div>${ddGrafica(D)}`, tMejor);
   // 2 · cupo de cada despacho (mes del periodo, o el mes actual)
-  const Ds = D.despachos || [], cerca = Ds.filter(d => !d.prueba && (d.base || 0) >= 40 && (d.base || 0) < 50 && !d.saldo).length;
+  const Ds = D.despachos || [], cerca = Ds.filter(d => !d.prueba && (d.base || 0) >= Math.ceil((d.cupo || 50) * 0.8) && (d.base || 0) < (d.cupo || 50) && !d.saldo).length;
   const mesC = ddFecha(D.mes_cupo + '-01', { month: 'long' });
   const c2 = tar('buildings', '#1d4ed8', 'Cupo de cada despacho',
     `<div class="an-llena dd-cupo">${Ds.length ? Ds.slice(0, 5).map(ddCupo).join('') : vacio('buildings', 'Todavía ningún despacho con plan pagado ha usado Doc Dai')}</div>`,
-    Ds.length ? (cerca ? `<b>${cerca}</b> ${cerca === 1 ? 'despacho pasa' : 'despachos pasan'} de 40 · posibles compradores` : `Cupo de <b>${esc(mesC)}</b> · ${Ds.length} ${Ds.length === 1 ? 'despacho' : 'despachos'}`) : 'Cada despacho tiene 50 consultas al mes',
+    Ds.length ? (cerca ? `<b>${cerca}</b> ${cerca === 1 ? 'despacho pasa' : 'despachos pasan'} del 80 % del cupo · posibles compradores` : `Cupo de <b>${esc(mesC)}</b> · ${Ds.length} ${Ds.length === 1 ? 'despacho' : 'despachos'}`) : 'Cupo al mes: Independiente 50, Despacho 100, Firma 200',
     Ds.length > 5 ? `<a id="dd-todos">Todos${ic('caret-right', 'bold', 12)}</a>` : '');
   // 3 · usuarios
   const U = D.usuarios || [], totU = U.reduce((s, x) => s + x.n, 0);
@@ -97,7 +97,7 @@ function vistaDocDai() {
     <div class="an-fila"><span>Vendido en paquetes</span><b>${pesos(M.vendido)}</b></div>
     <div class="an-fila"><span>Comisión de Bold (aprox.)</span>${menos(M.bold)}</div>
     <div class="an-fila"><span>IA de los paquetes (ya usadas)</span>${menos(M.ia_paquetes)}</div>
-    <div class="an-fila"><span>IA del cupo de 50 (lo cubre el plan)</span>${menos(M.ia_cupo)}</div>
+    <div class="an-fila"><span>IA del cupo del plan (lo cubre el plan)</span>${menos(M.ia_cupo)}</div>
     <div class="an-fila"><span>IA de la vigilancia (avisos y procesos nuevos)</span>${menos(M.ia_vigilancia)}</div>
     ${M.ia_otros ? `<div class="an-fila"><span>IA de despachos sin límite</span>${menos(M.ia_otros)}</div>` : ''}
     <div class="an-fila dd-tot"><span>Queda limpio</span><b class="${D.limpio < 0 ? 'dd-neg' : ''}">${pesos(D.limpio)}</b></div></div>`,
@@ -129,7 +129,7 @@ function enlazarDocDai(D) {
   const co = document.getElementById('dd-como'); if (co) co.onclick = comoDocDai;
   const bj = document.getElementById('dd-bajar'); if (bj) bj.onclick = () => D ? menuDescargaDocDai(D) : toast('Espere a que carguen los datos.');
   ['dd-rec', 'dd-rec2'].forEach(id => { const r = document.getElementById(id); if (r && D) r.onclick = () => hojaRecargas(D); });
-  const td = document.getElementById('dd-todos'); if (td && D) td.onclick = () => hojaSoporte(`<h4>Cupo de cada despacho</h4><small>Consultas usadas de las 50 del mes y saldo comprado (+)</small><div class="an-hoja-lista dd-cupo">${D.despachos.map(ddCupo).join('')}</div><button class="cancelar" data-cerrar>Cerrar</button>`);
+  const td = document.getElementById('dd-todos'); if (td && D) td.onclick = () => hojaSoporte(`<h4>Cupo de cada despacho</h4><small>Consultas usadas del cupo del mes y saldo comprado (+)</small><div class="an-hoja-lista dd-cupo">${D.despachos.map(ddCupo).join('')}</div><button class="cancelar" data-cerrar>Cerrar</button>`);
 }
 function hojaRecargas(D) {
   const S = D.saldo || {}, R = S.recargas || [], hoy = new Date().toLocaleDateString('en-CA', { timeZone: ZONA });
@@ -162,8 +162,8 @@ function comoDocDai() {
   const p = (i, t, d) => `<div class="an-como-f">${icA(i, '#c58a12', 26)}<div><b>${t}</b><span>${d}</span></div></div>`;
   hojaSoporte(`<h4>¿Cómo funciona «Doc Dai»?</h4><small>Le muestra cuánto usan Doc Dai los despachos de la app comercial, cuánto compran y cuánto cuesta, con la hora de Colombia.</small>
     <div class="an-como">
-    ${p('sparkle', 'Consultas descontadas', 'Cada despacho tiene 50 consultas al mes. Solo se descuenta cuando Doc Dai responde bien. Primero se gastan las 50 del mes y luego el saldo de los paquetes comprados, que no vencen.')}
-    ${p('buildings', 'Cupo de cada despacho', '«Casi lleno» es de 40 en adelante; «Sin cupo», cuando ya usó las 50 y no tiene saldo (Doc Dai le sigue respondiendo en modo básico, gratis). Así ve quién está cerca de comprar.')}
+    ${p('sparkle', 'Consultas descontadas', 'Cada despacho tiene un cupo al mes según su plan: Independiente 50, Despacho 100 y Firma 200. Se reinicia el primer día de cada mes (también en el plan anual) y lo que no se usa se pierde. Solo se descuenta cuando Doc Dai responde bien. Primero se gasta el cupo del mes y luego el saldo de los paquetes comprados, que no vencen.')}
+    ${p('buildings', 'Cupo de cada despacho', '«Casi lleno» es del 80 % del cupo en adelante; «Sin cupo», cuando ya usó todo el cupo del mes y no tiene saldo (Doc Dai le sigue respondiendo en modo básico, gratis). Así ve quién está cerca de comprar.')}
     ${p('tag', 'Paquetes', '50 consultas por $15.000, 100 por $25.000 y 300 por $60.000, pagados por Bold. «Sin pagar» son compras que alguien empezó y no terminó.')}
     ${p('coins', 'Costo y lo que queda', 'El servidor anota cuánto texto usó cada consulta con la llave paga y lo convierte a pesos con la tarifa de Google de esa fecha. A lo vendido se le resta la comisión aproximada de Bold (3,5 % + $900 + IVA) y todo el costo de la IA, incluida la vigilancia.')}
     ${p('flask', 'Gratis', 'Los despachos en prueba gratis y el modo básico usan solo la IA gratuita: no le cuestan nada. «Fallas de la llave paga» cuenta las veces que Google la rechazó, por ejemplo por falta de saldo.')}
@@ -196,10 +196,10 @@ function datosInformeDocDai(D) {
   const serie = (D.serie || []).map(s => [D.periodo === 'mes' ? ddFecha(s.f, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ddFecha(s.f, { month: 'long', year: 'numeric' }), (s.cupo || 0) + (s.paquete || 0), s.paquete || 0]);
   const totU = (D.usuarios || []).reduce((s, x) => s + x.n, 0) || 1, nP = (P.p50 || 0) + (P.p100 || 0) + (P.p300 || 0) || 1;
   const tablas = [
-    ['Cupo de cada despacho', 'Despacho', 'Usadas de 50', (D.despachos || []).map(d => [d.nombre + (d.saldo ? ` (+${d.saldo})` : ''), Math.min(50, d.base || 0), Math.min(100, (d.base || 0) * 2)])],
+    ['Cupo de cada despacho', 'Despacho', 'Usadas del cupo', (D.despachos || []).map(d => [d.nombre + (d.saldo ? ` (+${d.saldo})` : '') + ` · cupo ${d.cupo || 50}`, Math.min(d.cupo || 50, d.base || 0), Math.min(100, Math.round((d.base || 0) * 100 / (d.cupo || 50)))])],
     ['¿Quién más consulta?', 'Usuario', 'Consultas', (D.usuarios || []).map(u => [`${u.nombre} · ${u.despacho}`, u.n, Math.round(u.n * 1000 / totU) / 10])],
     ['Paquetes comprados', 'Paquete', 'Cantidad', [['50 consultas · $15.000', P.p50 || 0, pct(P.p50 || 0, nP)], ['100 consultas · $25.000', P.p100 || 0, pct(P.p100 || 0, nP)], ['300 consultas · $60.000', P.p300 || 0, pct(P.p300 || 0, nP)]]],
-    ['¿Cuánto queda? (pesos)', 'Concepto', 'Valor', [['Vendido en paquetes', M.vendido || 0, 100], ['Comisión de Bold (aprox.)', -(M.bold || 0), -pct(M.bold || 0, M.vendido)], ['IA de los paquetes', -(M.ia_paquetes || 0), -pct(M.ia_paquetes || 0, M.vendido)], ['IA del cupo de 50', -(M.ia_cupo || 0), -pct(M.ia_cupo || 0, M.vendido)], ['IA de la vigilancia', -(M.ia_vigilancia || 0), -pct(M.ia_vigilancia || 0, M.vendido)], ['Queda limpio', D.limpio || 0, pct(D.limpio || 0, M.vendido)]]],
+    ['¿Cuánto queda? (pesos)', 'Concepto', 'Valor', [['Vendido en paquetes', M.vendido || 0, 100], ['Comisión de Bold (aprox.)', -(M.bold || 0), -pct(M.bold || 0, M.vendido)], ['IA de los paquetes', -(M.ia_paquetes || 0), -pct(M.ia_paquetes || 0, M.vendido)], ['IA del cupo del plan', -(M.ia_cupo || 0), -pct(M.ia_cupo || 0, M.vendido)], ['IA de la vigilancia', -(M.ia_vigilancia || 0), -pct(M.ia_vigilancia || 0, M.vendido)], ['Queda limpio', D.limpio || 0, pct(D.limpio || 0, M.vendido)]]],
     ['Uso gratis y fallas', 'Concepto', 'Cantidad', [['Consultas en prueba gratis', G.prueba_n || 0, 0], ['Consultas en modo básico', G.basico_n || 0, 0], ['Consultas de vigilancia', G.vigilancia_n || 0, 0], ['Fallas de la llave paga', G.fallas || 0, 0], ['Sin respuesta de Google', G.sin_respuesta || 0, 0]]],
     ['Recargas de Google', 'Fecha', 'Valor', (S.recargas || []).map(r => [r.fecha, r.valor, pct(r.valor, S.recargado)])]
   ];
